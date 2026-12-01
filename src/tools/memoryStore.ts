@@ -1,4 +1,5 @@
 /** Bounded, process-local virtual workspace scoped to the current request identity. */
+import { randomBytes } from "node:crypto";
 import { requestContextStorage } from "../requestContext.js";
 
 const MAX_BYTES = 16 * 1024;
@@ -8,7 +9,7 @@ const MAX_DIRECTORIES = 256;
 const MAX_SESSIONS = 256;
 const TTL_MS = 24 * 60 * 60 * 1000;
 type File = { text: string; modifiedAt: number };
-type Workspace = { files: Map<string, File>; dirs: Map<string, number>; bytes: number; touched: number };
+type Workspace = { files: Map<string, File>; dirs: Map<string, number>; bytes: number; touched: number; previous?: string; token?: string };
 const entries = new Map<string, Workspace>();
 
 export function isMemoryPath(path: string): boolean { return path.startsWith("memory://"); }
@@ -17,7 +18,7 @@ function scope(): string {
   const context = requestContextStorage.getStore();
   if (!context?.conversationId) throw new Error("memory:// requires a conversation identity");
   const now = Date.now();
-  for (const [key, entry] of entries) if (now - entry.touched >= TTL_MS) entries.delete(key);
+  for (const [key, entry] of entries) if (!entry.token && now - entry.touched >= TTL_MS) entries.delete(key);
   return JSON.stringify([context.provider, context.organizationId, context.subjectId, context.conversationId]);
 }
 function validate(path: string): string {
@@ -29,21 +30,68 @@ function validate(path: string): string {
     throw new Error("Invalid memory path");
   return key;
 }
+// Only owner keys are stored; the previous conversation is a read-only alias.
+function binding(key: string): [string, Workspace] | undefined {
+  const own = entries.get(key);
+  if (own) return [key, own];
+  for (const [owner, entry] of entries) if (entry.previous === key) return [owner, entry];
+}
 function workspace(): Workspace | undefined {
-  const entry = entries.get(scope());
+  const entry = binding(scope())?.[1];
   if (entry) entry.touched = Date.now();
   return entry;
 }
-// Stage mutations on copies: even a deep-path quota or conflict failure is atomic.
+function assertWritable(key: string): Workspace | undefined {
+  const found = binding(key);
+  if (found && (found[0] !== key || found[1].token)) throw new Error("Memory workspace is read-only");
+  return found?.[1];
+}
+function emptyWorkspace(now: number): Workspace {
+  return { files: new Map(), dirs: new Map(), bytes: 0, touched: now };
+}
+function checkCapacity(): void {
+  if (entries.size >= MAX_SESSIONS) throw new Error("Memory workspace capacity reached; retry after idle expiration");
+}
+// Stage mutations on copies of maps, not copies of the file contents.
 function mutate(fn: (entry: Workspace, now: number) => void): void {
-  const key = scope(), old = entries.get(key), now = Date.now();
-  if (!old && entries.size >= MAX_SESSIONS) throw new Error("Memory workspace capacity reached; retry after idle expiration");
-  const entry: Workspace = { files: new Map(old?.files), dirs: new Map(old?.dirs), bytes: old?.bytes ?? 0, touched: now };
+  const key = scope(), old = assertWritable(key), now = Date.now();
+  if (!old) checkCapacity();
+  const entry: Workspace = { ...emptyWorkspace(now), ...old, files: new Map(old?.files), dirs: new Map(old?.dirs), touched: now };
   fn(entry, now);
   if (entry.files.size > MAX_FILES) throw new Error("Memory workspace file count limit reached");
   if (entry.dirs.size > MAX_DIRECTORIES) throw new Error("Memory workspace directory count limit reached");
   if (entry.bytes > MAX_WORKSPACE_BYTES) throw new Error("Memory workspace exceeds 256 KiB");
   entries.set(key, entry);
+}
+export function incarnateMemory(): string {
+  const key = scope();
+  const found = binding(key);
+  if (found && found[0] !== key) throw new Error("Memory workspace is read-only");
+  if (!found) checkCapacity();
+  const entry = found?.[1] ?? emptyWorkspace(Date.now());
+  entry.token ??= randomBytes(24).toString("hex");
+  entry.touched = Date.now();
+  entries.set(key, entry);
+  return entry.token;
+}
+export function reincarnateMemory(token: string): void {
+  const target = scope();
+  // Require the same provider, organization and subject as the source.
+  const principal = (key: string) => JSON.stringify(JSON.parse(key).slice(0, 3));
+  const source = [...entries].find(([key, entry]) => entry.token === token && principal(key) === principal(target));
+  if (!source) throw new Error("Invalid or consumed reincarnation token");
+  const [owner, entry] = source;
+  const existing = binding(target);
+  if (target !== owner && existing && (existing[1] === entry || existing[1].token || existing[1].previous || existing[1].files.size || existing[1].dirs.size))
+    throw new Error("Target conversation already has a memory binding");
+  // No await: the ownership change and token consumption are one synchronous transaction.
+  if (target !== owner) {
+    entries.delete(owner);
+    entry.previous = owner;
+  }
+  delete entry.token;
+  entry.touched = Date.now();
+  entries.set(target, entry);
 }
 function ensureParents(entry: Workspace, name: string, now: number, includeSelf = false): void {
   const parts = name.split("/");
@@ -73,7 +121,7 @@ export function writeMemory(path: string, text: string): void {
 }
 export function mkdirMemory(path: string): void {
   const name = validate(path);
-  if (!name) { scope(); return; }
+  if (!name) { assertWritable(scope()); return; }
   mutate((entry, now) => ensureParents(entry, name, now, true));
 }
 export function statMemory(path: string) {

@@ -24,3 +24,58 @@ test("scratchpad isolates concurrent conversations and supports core operations"
   await assert.rejects(handleOperatorTool("write", {path, content:"bad"}), /identity/);
   await assert.rejects(handleExtraOperatorTool("list", {path:"memory://"}), /identity/);
 });
+
+test("reincarnation transfers one workspace with only the previous reader", async () => {
+  const { handleMemoryLifecycle: lifecycle } = await import("../src/tools/memoryLifecycle.js");
+  const freeze = () => JSON.parse(lifecycle("incarnate", {}).content[0].text).token as string;
+  const rebirth = (token: string) => lifecycle("reincarnate", {token});
+  let token = "";
+  await run("life-A", async () => {
+    await handleOperatorTool("write", {path, content:"first"});
+    token = freeze();
+    assert.equal(freeze(), token);
+    assert.equal((await handleOperatorTool("read", {path})).content[0].text,"first");
+    await assert.rejects(handleOperatorTool("write", {path, content:"blocked"}), /read-only/);
+    await assert.rejects(handleOperatorTool("edit", {path, edits:[{oldText:"first",newText:"blocked"}]}), /read-only/);
+    await assert.rejects(handleOperatorTool("mkdir", {path:"memory://"}), /read-only/);
+    await assert.rejects(handleOperatorTool("mkdir", {path:"memory://new"}), /read-only/);
+    await assert.rejects(handleOperatorTool("moveFile", {path,destination:"memory://new.md"}), /read-only/);
+    await assert.rejects(handleOperatorTool("removeFile", {path}), /read-only/);
+  });
+  await requestContextStorage.run(createRequestContext({"openai/session":"foreign","openai/subject":"different"}),async () => {
+    assert.throws(() => rebirth(token), /Invalid/);
+  });
+  await run("life-nonempty", async () => {
+    await handleOperatorTool("write", {path,content:"keep"});
+    assert.throws(() => rebirth(token), /already/);
+    assert.equal((await handleOperatorTool("read", {path})).content[0].text,"keep");
+  });
+  await run("life-B", async () => {
+    rebirth(token);
+    assert.throws(() => rebirth(token), /consumed/);
+    await handleOperatorTool("write", {path,content:"second"});
+  });
+  await run("life-A", async () => {
+    assert.equal((await handleOperatorTool("read", {path})).content[0].text,"second");
+    assert.throws(freeze,/read-only/);
+    await assert.rejects(handleOperatorTool("write", {path,content:"blocked"}), /read-only/);
+    assert.match((await handleExtraOperatorTool("grep",{path:"memory://",pattern:"second"})).content[0].text,/second/);
+  });
+  await run("life-B", async () => {
+    token=freeze();
+    rebirth(token);
+    token=freeze();
+  });
+  const winners = await Promise.all(["life-C","life-D"].map(id => requestContextStorage.run(createRequestContext({"openai/session":id}),async () => {
+    try { rebirth(token); return id; } catch { return null; }
+  })));
+  assert.equal(winners.filter(Boolean).length,1);
+  await run("life-A", async () => {
+    await assert.rejects(handleOperatorTool("read",{path}),/not found/);
+  });
+  await run("life-B", async () => {
+    assert.equal((await handleOperatorTool("read",{path})).content[0].text,"second");
+    await assert.rejects(handleOperatorTool("write",{path,content:"blocked"}),/read-only/);
+  });
+  assert.throws(freeze,/identity/);
+});

@@ -22,6 +22,7 @@ import { systemInfoTool } from "./systemInfo.js";
 import { getToolStatTool } from "./getToolStat.js";
 import { operatorToolDefinitions } from "./operators.js";
 import { runtimeManagementDefinitions, runtimeManagementNames } from "./runtime.js";
+import { memoryLifecycleDefinitions } from "./memoryLifecycle.js";
 import { extraOperatorToolDefinitions } from "./extra-operators.js";
 
 /** Namespace metadata is centralized here so future per-namespace enablement
@@ -34,6 +35,7 @@ export const namespaceRegistry = {
     toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"],
   },
   "tools/runtime": { defaultEnabled: true, toolNames: ["shell", "python", ...runtimeManagementNames] },
+  "tools/memory": { defaultEnabled: true, toolNames: ["incarnate", "reincarnate"] },
   "tools/pty": {
     defaultEnabled: true,
     toolNames: [
@@ -155,12 +157,12 @@ export function getMcpToolDefinitions(piExtraOperators = true): ToolDefinition[]
 
 // MCP safety hints for each tool.
 const READ_ONLY_TOOLS = new Set(["statFile", "read", "list", "grep", "find", "getContent", "getBufferInfo", "takeScreenshot", "listSessions", "getClipboard", "sleep", "systemInfo", "getToolStat", "listExecutions", "getExecution", "waitExecution"]);
-const DESTRUCTIVE_TOOLS = new Set(["removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
-const IDEMPOTENT_TOOLS = new Set([...READ_ONLY_TOOLS, "mkdir", "resize", "setClipboard"]);
+const DESTRUCTIVE_TOOLS = new Set(["incarnate", "reincarnate", "removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
+const IDEMPOTENT_TOOLS = new Set([...READ_ONLY_TOOLS, "incarnate", "mkdir", "resize", "setClipboard"]);
 const OPEN_WORLD_TOOLS = new Set(["shell", "python", "type", "sendKey"]);
 
 export function getToolDefinitions(piExtraOperators = true): ToolDefinition[] {
-  return [...toolDefinitions, ...operatorToolDefinitions, ...runtimeManagementDefinitions, ...(piExtraOperators ? extraOperatorToolDefinitions : [])].map(tool => ({
+  return [...toolDefinitions, ...operatorToolDefinitions, ...runtimeManagementDefinitions, ...memoryLifecycleDefinitions, ...(piExtraOperators ? extraOperatorToolDefinitions : [])].map(tool => ({
     ...tool,
     annotations: {
       readOnlyHint: READ_ONLY_TOOLS.has(tool.name),

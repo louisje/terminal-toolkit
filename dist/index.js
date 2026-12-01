@@ -26106,48 +26106,9 @@ var init_platform = __esm({
   }
 });
 
-// src/runtime/timeoutWarning.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-function installTimeoutWarning(server) {
-  const pending = /* @__PURE__ */ new Map();
-  const previous = server.fallbackNotificationHandler;
-  server.fallbackNotificationHandler = async (notification) => {
-    if (notification.method !== "notifications/tunnel/response_timeout_warning") {
-      await previous?.(notification);
-      return;
-    }
-    const id2 = notification.params?.requestId;
-    if (typeof id2 !== "string" && typeof id2 !== "number") return;
-    const controller = pending.get(id2);
-    if (!controller || controller.signal.aborted) return;
-    const ack = server.notification({ method: "notifications/tunnel/response_timeout_ack", params: { requestId: id2 } });
-    controller.abort();
-    await ack.catch(() => {
-    });
-  };
-  return async function withWarning(id2, name, execute) {
-    if (!supportsTimeoutWarning(name)) return execute();
-    const controller = new AbortController();
-    pending.set(id2, controller);
-    try {
-      return await timeoutWarningScope.run(controller.signal, execute);
-    } finally {
-      if (pending.get(id2) === controller) pending.delete(id2);
-    }
-  };
-}
-var timeoutWarningScope, supportsTimeoutWarning;
-var init_timeoutWarning = __esm({
-  "src/runtime/timeoutWarning.ts"() {
-    "use strict";
-    timeoutWarningScope = new AsyncLocalStorage();
-    supportsTimeoutWarning = (name) => name === "shell" || name === "python" || name === "waitExecution";
-  }
-});
-
 // src/requestContext.ts
 import { createHmac as createHmac2, randomBytes as randomBytes4 } from "node:crypto";
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage } from "node:async_hooks";
 function fingerprint(kind, value) {
   if (typeof value !== "string" || !value) return void 0;
   return createHmac2("sha256", identityKey).update(kind).update("\0").update(value).digest("hex");
@@ -26183,7 +26144,344 @@ var init_requestContext = __esm({
   "src/requestContext.ts"() {
     "use strict";
     identityKey = process.env.TERMINAL_TOOLKIT_IDENTITY_KEY || randomBytes4(32).toString("hex");
-    requestContextStorage = new AsyncLocalStorage2();
+    requestContextStorage = new AsyncLocalStorage();
+  }
+});
+
+// src/runtime/deadline.ts
+function getDeadline() {
+  const context = requestContextStorage.getStore();
+  const upstream = context?.responseDeadline?.deadlineAt;
+  const deadlines = [typeof upstream === "number" && Number.isFinite(upstream) ? upstream - RESPONSE_MARGIN_MS : void 0, context?.localDeadlineAt].filter((value) => typeof value === "number" && Number.isFinite(value));
+  return deadlines.length ? Math.min(...deadlines) : void 0;
+}
+function deriveDeadline(timeoutMs, now = Date.now()) {
+  return Math.min(getDeadline() ?? Infinity, now + timeoutMs);
+}
+function getRemainingMs(now = Date.now()) {
+  return Math.max(0, (getDeadline() ?? Infinity) - now);
+}
+function getEffectiveTimeout(timeoutMs, marginMs = DEADLINE_MARGIN_MS, now = Date.now()) {
+  return Math.max(0, Math.min(timeoutMs, getRemainingMs(now) - marginMs));
+}
+function effectiveToolTimeout(tool, requestedMs) {
+  const now = Date.now();
+  const effectiveMs = getEffectiveTimeout(requestedMs, DEADLINE_MARGIN_MS, now);
+  if (process.env.TERMINAL_TOOLKIT_DEADLINE_TRACE === "1" && effectiveMs < requestedMs) {
+    console.error("[deadline] " + JSON.stringify({
+      tool,
+      requestedMs: Number.isFinite(requestedMs) ? requestedMs : null,
+      remainingMs: getRemainingMs(now),
+      effectiveMs,
+      safetyMarginMs: DEADLINE_MARGIN_MS,
+      reason: "parent-deadline"
+    }));
+  }
+  return effectiveMs;
+}
+function requireMutationBudget(tool) {
+  if (effectiveToolTimeout(tool, Infinity) === 0) {
+    throw new Error("Insufficient request deadline budget for " + tool + "; operation not started");
+  }
+}
+function withDeadline(deadlineAt, callback) {
+  return requestContextStorage.run({
+    ...requestContextStorage.getStore(),
+    localDeadlineAt: Math.min(getDeadline() ?? Infinity, deadlineAt)
+  }, callback);
+}
+var DEADLINE_MARGIN_MS, RESPONSE_MARGIN_MS;
+var init_deadline = __esm({
+  "src/runtime/deadline.ts"() {
+    "use strict";
+    init_requestContext();
+    DEADLINE_MARGIN_MS = 1e4;
+    RESPONSE_MARGIN_MS = 5e3;
+  }
+});
+
+// src/tools/memoryStore.ts
+import { randomBytes as randomBytes5 } from "node:crypto";
+function isMemoryPath(path28) {
+  return path28.startsWith("memory://");
+}
+function scope() {
+  const context = requestContextStorage.getStore();
+  if (!context?.conversationId) throw new Error("memory:// requires a conversation identity");
+  const now = Date.now();
+  for (const [key, entry] of entries) if (!entry.token && now - entry.touched >= TTL_MS) entries.delete(key);
+  return JSON.stringify([context.provider, context.organizationId, context.subjectId, context.conversationId]);
+}
+function validate3(path28) {
+  if (!isMemoryPath(path28)) throw new Error("Invalid memory path");
+  const raw = path28.slice("memory://".length);
+  const key = raw.endsWith("/") ? raw.slice(0, -1) : raw;
+  if (Buffer.byteLength(raw) > 1024 || /[\\%?#\x00-\x1f\x7f]/.test(raw) || raw && (!key || key.split("/").some((s) => !s || s === "." || s === "..") || key.split("/").length > 32))
+    throw new Error("Invalid memory path");
+  return key;
+}
+function binding(key) {
+  const own = entries.get(key);
+  if (own) return [key, own];
+  for (const [owner2, entry] of entries) if (entry.previous === key) return [owner2, entry];
+}
+function workspace() {
+  const entry = binding(scope())?.[1];
+  if (entry) entry.touched = Date.now();
+  return entry;
+}
+function assertWritable(key) {
+  const found = binding(key);
+  if (found && (found[0] !== key || found[1].token)) throw new Error("Memory workspace is read-only");
+  return found?.[1];
+}
+function emptyWorkspace(now) {
+  return { files: /* @__PURE__ */ new Map(), dirs: /* @__PURE__ */ new Map(), bytes: 0, touched: now };
+}
+function checkCapacity() {
+  if (entries.size >= MAX_SESSIONS) throw new Error("Memory workspace capacity reached; retry after idle expiration");
+}
+function mutate(fn2) {
+  const key = scope(), old = assertWritable(key), now = Date.now();
+  if (!old) checkCapacity();
+  const entry = { ...emptyWorkspace(now), ...old, files: new Map(old?.files), dirs: new Map(old?.dirs), touched: now };
+  fn2(entry, now);
+  if (entry.files.size > MAX_FILES) throw new Error("Memory workspace file count limit reached");
+  if (entry.dirs.size > MAX_DIRECTORIES) throw new Error("Memory workspace directory count limit reached");
+  if (entry.bytes > MAX_WORKSPACE_BYTES) throw new Error("Memory workspace exceeds 256 KiB");
+  entries.set(key, entry);
+}
+function incarnateMemory() {
+  const key = scope();
+  const found = binding(key);
+  if (found && found[0] !== key) throw new Error("Memory workspace is read-only");
+  if (!found) checkCapacity();
+  const entry = found?.[1] ?? emptyWorkspace(Date.now());
+  entry.token ??= randomBytes5(24).toString("hex");
+  entry.touched = Date.now();
+  entries.set(key, entry);
+  return entry.token;
+}
+function reincarnateMemory(token) {
+  const target = scope();
+  const principal = (key) => JSON.stringify(JSON.parse(key).slice(0, 3));
+  const source = [...entries].find(([key, entry2]) => entry2.token === token && principal(key) === principal(target));
+  if (!source) throw new Error("Invalid or consumed reincarnation token");
+  const [owner2, entry] = source;
+  const existing = binding(target);
+  if (target !== owner2 && existing && (existing[1] === entry || existing[1].token || existing[1].previous || existing[1].files.size || existing[1].dirs.size))
+    throw new Error("Target conversation already has a memory binding");
+  if (target !== owner2) {
+    entries.delete(owner2);
+    entry.previous = owner2;
+  }
+  delete entry.token;
+  entry.touched = Date.now();
+  entries.set(target, entry);
+}
+function ensureParents(entry, name, now, includeSelf = false) {
+  const parts = name.split("/");
+  for (let i2 = 1; i2 <= parts.length - (includeSelf ? 0 : 1); i2++) {
+    const dir = parts.slice(0, i2).join("/");
+    if (entry.files.has(dir)) throw new Error("Memory file/directory conflict");
+    if (!entry.dirs.has(dir)) entry.dirs.set(dir, now);
+  }
+}
+function readMemory(path28) {
+  const key = validate3(path28);
+  const file = workspace()?.files.get(key);
+  if (!key || path28.endsWith("/") || !file) throw new Error("Memory file not found; create it with write()");
+  return file.text;
+}
+function writeMemory(path28, text) {
+  const name = validate3(path28);
+  if (!name || path28.endsWith("/")) throw new Error("Expected memory file");
+  const bytes = Buffer.byteLength(text);
+  if (bytes > MAX_BYTES) throw new Error("Memory file exceeds 16 KiB");
+  mutate((entry, now) => {
+    if (entry.dirs.has(name)) throw new Error("Memory file/directory conflict");
+    ensureParents(entry, name, now);
+    entry.bytes += bytes - Buffer.byteLength(entry.files.get(name)?.text ?? "");
+    entry.files.set(name, { text, modifiedAt: now });
+  });
+}
+function mkdirMemory(path28) {
+  const name = validate3(path28);
+  if (!name) {
+    assertWritable(scope());
+    return;
+  }
+  mutate((entry, now) => ensureParents(entry, name, now, true));
+}
+function statMemory(path28) {
+  const name = validate3(path28), entry = workspace();
+  const file = entry?.files.get(name);
+  if (file && !path28.endsWith("/")) return { type: "file", size: Buffer.byteLength(file.text), modifiedAt: file.modifiedAt };
+  const modifiedAt = entry?.dirs.get(name);
+  if (!name || modifiedAt !== void 0) return { type: "directory", size: null, modifiedAt: modifiedAt ?? null };
+  throw new Error("Memory path not found");
+}
+function removeMemory(path28, recursive = false) {
+  const name = validate3(path28);
+  if (!name) throw new Error("Cannot remove memory root");
+  mutate((entry) => {
+    const file = entry.files.get(name);
+    if (file && !path28.endsWith("/")) {
+      entry.bytes -= Buffer.byteLength(file.text);
+      entry.files.delete(name);
+      return;
+    }
+    if (!entry.dirs.has(name)) throw new Error("Memory path not found");
+    const prefix = name + "/";
+    const files2 = [...entry.files.keys()].filter((key) => key.startsWith(prefix));
+    const dirs = [...entry.dirs.keys()].filter((key) => key.startsWith(prefix));
+    if (!recursive && (files2.length || dirs.length)) throw new Error("Directory not empty; recursive removal must be explicit");
+    for (const key of files2) {
+      entry.bytes -= Buffer.byteLength(entry.files.get(key)?.text ?? "");
+      entry.files.delete(key);
+    }
+    for (const key of dirs) entry.dirs.delete(key);
+    entry.dirs.delete(name);
+  });
+}
+function moveMemory(path28, destination) {
+  const source = validate3(path28), target = validate3(destination);
+  if (!source || !target || target.startsWith(source + "/")) throw new Error("Invalid memory move");
+  mutate((entry, now) => {
+    const file = entry.files.get(source);
+    const directory = entry.dirs.has(source);
+    if (!file && !directory || file && path28.endsWith("/")) throw new Error("Memory path not found");
+    if (file && destination.endsWith("/")) throw new Error("Expected memory file destination");
+    if (source === target) return;
+    if (entry.files.has(target) || entry.dirs.has(target)) throw new Error("Memory destination already exists");
+    ensureParents(entry, target, now);
+    if (file) {
+      entry.files.delete(source);
+      entry.files.set(target, file);
+      return;
+    }
+    const prefix = source + "/";
+    for (const [name, value] of [...entry.files]) {
+      if (!name.startsWith(prefix)) continue;
+      const next = target + name.slice(source.length);
+      validate3("memory://" + next);
+      entry.files.delete(name);
+      entry.files.set(next, value);
+    }
+    for (const [name, value] of [...entry.dirs]) {
+      if (name !== source && !name.startsWith(prefix)) continue;
+      const next = target + name.slice(source.length);
+      validate3("memory://" + next);
+      entry.dirs.delete(name);
+      entry.dirs.set(next, value);
+    }
+  });
+}
+function memoryEntries(path28, filesOnly = false) {
+  const key = validate3(path28), entry = workspace();
+  if (key && entry?.files.has(key)) {
+    if (path28.endsWith("/")) throw new Error("Expected memory directory");
+    return [key];
+  }
+  if (key && !entry?.dirs.has(key)) throw new Error("Memory directory not found");
+  const prefix = key ? key + "/" : "";
+  const result5 = [...entry?.files.keys() ?? []].filter((name) => name.startsWith(prefix));
+  if (!filesOnly) for (const name of entry?.dirs.keys() ?? []) {
+    if (name !== key && name.startsWith(prefix)) result5.push(name + "/");
+  }
+  return result5.sort();
+}
+function listMemory(path28) {
+  const key = validate3(path28);
+  const prefix = key ? key + "/" : "";
+  const entries3 = memoryEntries(path28);
+  if (entries3.includes(key)) throw new Error("Expected memory directory");
+  return [...new Set(entries3.map((name) => {
+    const relative2 = name.slice(prefix.length);
+    const slash = relative2.indexOf("/");
+    return slash < 0 ? relative2 : relative2.slice(0, slash + 1);
+  }))].sort();
+}
+var MAX_BYTES, MAX_WORKSPACE_BYTES, MAX_FILES, MAX_DIRECTORIES, MAX_SESSIONS, TTL_MS, entries;
+var init_memoryStore = __esm({
+  "src/tools/memoryStore.ts"() {
+    "use strict";
+    init_requestContext();
+    MAX_BYTES = 16 * 1024;
+    MAX_WORKSPACE_BYTES = 256 * 1024;
+    MAX_FILES = 128;
+    MAX_DIRECTORIES = 256;
+    MAX_SESSIONS = 256;
+    TTL_MS = 24 * 60 * 60 * 1e3;
+    entries = /* @__PURE__ */ new Map();
+  }
+});
+
+// src/tools/memoryLifecycle.ts
+function handleMemoryLifecycle(name, args2, signal) {
+  if (signal?.aborted) throw new Error("Tool call aborted");
+  requireMutationBudget(name);
+  let result5;
+  if (name === "incarnate") {
+    external_exports.object({}).strict().parse(args2 ?? {});
+    result5 = { state: "frozen", token: incarnateMemory() };
+  } else if (name === "reincarnate") {
+    const { token } = external_exports.object({ token: external_exports.string().regex(/^[0-9a-f]{48}$/) }).strict().parse(args2);
+    reincarnateMemory(token);
+    result5 = { state: "active" };
+  } else throw new Error("Unknown memory lifecycle tool");
+  return { content: [{ type: "text", text: JSON.stringify(result5) }] };
+}
+var memoryLifecycleDefinitions;
+var init_memoryLifecycle = __esm({
+  "src/tools/memoryLifecycle.ts"() {
+    "use strict";
+    init_zod();
+    init_deadline();
+    init_memoryStore();
+    memoryLifecycleDefinitions = [
+      { name: "incarnate", description: "Freeze the current memory workspace and return its one-time reincarnation token. Only on explicit user request; first follow the reincarnation Skill. Memory is process-local and lost on server restart.", inputSchema: { type: "object", properties: {} } },
+      { name: "reincarnate", description: "Consume a reincarnation token to adopt a frozen memory workspace. The prior owner becomes read-only; older readers lose access. The source can also use its own token to unfreeze.", inputSchema: { type: "object", properties: { token: { type: "string" } }, required: ["token"] } }
+    ];
+  }
+});
+
+// src/runtime/timeoutWarning.ts
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function installTimeoutWarning(server) {
+  const pending = /* @__PURE__ */ new Map();
+  const previous = server.fallbackNotificationHandler;
+  server.fallbackNotificationHandler = async (notification) => {
+    if (notification.method !== "notifications/tunnel/response_timeout_warning") {
+      await previous?.(notification);
+      return;
+    }
+    const id2 = notification.params?.requestId;
+    if (typeof id2 !== "string" && typeof id2 !== "number") return;
+    const controller = pending.get(id2);
+    if (!controller || controller.signal.aborted) return;
+    const ack = server.notification({ method: "notifications/tunnel/response_timeout_ack", params: { requestId: id2 } });
+    controller.abort();
+    await ack.catch(() => {
+    });
+  };
+  return async function withWarning(id2, name, execute) {
+    if (!supportsTimeoutWarning(name)) return execute();
+    const controller = new AbortController();
+    pending.set(id2, controller);
+    try {
+      return await timeoutWarningScope.run(controller.signal, execute);
+    } finally {
+      if (pending.get(id2) === controller) pending.delete(id2);
+    }
+  };
+}
+var timeoutWarningScope, supportsTimeoutWarning;
+var init_timeoutWarning = __esm({
+  "src/runtime/timeoutWarning.ts"() {
+    "use strict";
+    timeoutWarningScope = new AsyncLocalStorage2();
+    supportsTimeoutWarning = (name) => name === "shell" || name === "python" || name === "waitExecution";
   }
 });
 
@@ -39359,14 +39657,14 @@ var init_regex = __esm({
 });
 
 // node_modules/uuid/dist/esm-node/validate.js
-function validate3(uuid2) {
+function validate4(uuid2) {
   return typeof uuid2 === "string" && regex_default.test(uuid2);
 }
 var validate_default;
 var init_validate2 = __esm({
   "node_modules/uuid/dist/esm-node/validate.js"() {
     init_regex();
-    validate_default = validate3;
+    validate_default = validate4;
   }
 });
 
@@ -40039,7 +40337,7 @@ function conversationStats() {
   if (!context?.conversationId) return;
   const now = Date.now();
   for (const [key2, value2] of conversations)
-    if (!value2.active && now - value2.touched >= TTL_MS) conversations.delete(key2);
+    if (!value2.active && now - value2.touched >= TTL_MS2) conversations.delete(key2);
   const key = JSON.stringify([context.provider, context.organizationId, context.subjectId, context.conversationId]);
   let value = conversations.get(key);
   if (!value) {
@@ -40137,7 +40435,7 @@ function getToolStat(options2 = {}, namespaces = {}) {
     } : {}
   };
 }
-var globalStats, conversations, MAX_CONVERSATIONS, TTL_MS, MAX_QUERIES, MAX_QUERY_LENGTH;
+var globalStats, conversations, MAX_CONVERSATIONS, TTL_MS2, MAX_QUERIES, MAX_QUERY_LENGTH;
 var init_stats = __esm({
   "src/tools/stats.ts"() {
     "use strict";
@@ -40145,7 +40443,7 @@ var init_stats = __esm({
     globalStats = createStats();
     conversations = /* @__PURE__ */ new Map();
     MAX_CONVERSATIONS = 256;
-    TTL_MS = 24 * 60 * 60 * 1e3;
+    TTL_MS2 = 24 * 60 * 60 * 1e3;
     MAX_QUERIES = 1e3;
     MAX_QUERY_LENGTH = 256;
   }
@@ -40177,58 +40475,6 @@ var init_getToolStat = __esm({
         }
       }
     };
-  }
-});
-
-// src/runtime/deadline.ts
-function getDeadline() {
-  const context = requestContextStorage.getStore();
-  const upstream = context?.responseDeadline?.deadlineAt;
-  const deadlines = [typeof upstream === "number" && Number.isFinite(upstream) ? upstream - RESPONSE_MARGIN_MS : void 0, context?.localDeadlineAt].filter((value) => typeof value === "number" && Number.isFinite(value));
-  return deadlines.length ? Math.min(...deadlines) : void 0;
-}
-function deriveDeadline(timeoutMs, now = Date.now()) {
-  return Math.min(getDeadline() ?? Infinity, now + timeoutMs);
-}
-function getRemainingMs(now = Date.now()) {
-  return Math.max(0, (getDeadline() ?? Infinity) - now);
-}
-function getEffectiveTimeout(timeoutMs, marginMs = DEADLINE_MARGIN_MS, now = Date.now()) {
-  return Math.max(0, Math.min(timeoutMs, getRemainingMs(now) - marginMs));
-}
-function effectiveToolTimeout(tool, requestedMs) {
-  const now = Date.now();
-  const effectiveMs = getEffectiveTimeout(requestedMs, DEADLINE_MARGIN_MS, now);
-  if (process.env.TERMINAL_TOOLKIT_DEADLINE_TRACE === "1" && effectiveMs < requestedMs) {
-    console.error("[deadline] " + JSON.stringify({
-      tool,
-      requestedMs: Number.isFinite(requestedMs) ? requestedMs : null,
-      remainingMs: getRemainingMs(now),
-      effectiveMs,
-      safetyMarginMs: DEADLINE_MARGIN_MS,
-      reason: "parent-deadline"
-    }));
-  }
-  return effectiveMs;
-}
-function requireMutationBudget(tool) {
-  if (effectiveToolTimeout(tool, Infinity) === 0) {
-    throw new Error("Insufficient request deadline budget for " + tool + "; operation not started");
-  }
-}
-function withDeadline(deadlineAt, callback) {
-  return requestContextStorage.run({
-    ...requestContextStorage.getStore(),
-    localDeadlineAt: Math.min(getDeadline() ?? Infinity, deadlineAt)
-  }, callback);
-}
-var DEADLINE_MARGIN_MS, RESPONSE_MARGIN_MS;
-var init_deadline = __esm({
-  "src/runtime/deadline.ts"() {
-    "use strict";
-    init_requestContext();
-    DEADLINE_MARGIN_MS = 1e4;
-    RESPONSE_MARGIN_MS = 5e3;
   }
 });
 
@@ -47796,178 +48042,6 @@ var init_skills = __esm({
   }
 });
 
-// src/tools/memoryStore.ts
-function isMemoryPath(path28) {
-  return path28.startsWith("memory://");
-}
-function scope() {
-  const context = requestContextStorage.getStore();
-  if (!context?.conversationId) throw new Error("memory:// requires a conversation identity");
-  const now = Date.now();
-  for (const [key, entry] of entries) if (now - entry.touched >= TTL_MS2) entries.delete(key);
-  return JSON.stringify([context.provider, context.organizationId, context.subjectId, context.conversationId]);
-}
-function validate4(path28) {
-  if (!isMemoryPath(path28)) throw new Error("Invalid memory path");
-  const raw = path28.slice("memory://".length);
-  const key = raw.endsWith("/") ? raw.slice(0, -1) : raw;
-  if (Buffer.byteLength(raw) > 1024 || /[\\%?#\x00-\x1f\x7f]/.test(raw) || raw && (!key || key.split("/").some((s) => !s || s === "." || s === "..") || key.split("/").length > 32))
-    throw new Error("Invalid memory path");
-  return key;
-}
-function workspace() {
-  const entry = entries.get(scope());
-  if (entry) entry.touched = Date.now();
-  return entry;
-}
-function mutate(fn2) {
-  const key = scope(), old = entries.get(key), now = Date.now();
-  if (!old && entries.size >= MAX_SESSIONS) throw new Error("Memory workspace capacity reached; retry after idle expiration");
-  const entry = { files: new Map(old?.files), dirs: new Map(old?.dirs), bytes: old?.bytes ?? 0, touched: now };
-  fn2(entry, now);
-  if (entry.files.size > MAX_FILES) throw new Error("Memory workspace file count limit reached");
-  if (entry.dirs.size > MAX_DIRECTORIES) throw new Error("Memory workspace directory count limit reached");
-  if (entry.bytes > MAX_WORKSPACE_BYTES) throw new Error("Memory workspace exceeds 256 KiB");
-  entries.set(key, entry);
-}
-function ensureParents(entry, name, now, includeSelf = false) {
-  const parts = name.split("/");
-  for (let i2 = 1; i2 <= parts.length - (includeSelf ? 0 : 1); i2++) {
-    const dir = parts.slice(0, i2).join("/");
-    if (entry.files.has(dir)) throw new Error("Memory file/directory conflict");
-    if (!entry.dirs.has(dir)) entry.dirs.set(dir, now);
-  }
-}
-function readMemory(path28) {
-  const key = validate4(path28);
-  const file = workspace()?.files.get(key);
-  if (!key || path28.endsWith("/") || !file) throw new Error("Memory file not found; create it with write()");
-  return file.text;
-}
-function writeMemory(path28, text) {
-  const name = validate4(path28);
-  if (!name || path28.endsWith("/")) throw new Error("Expected memory file");
-  const bytes = Buffer.byteLength(text);
-  if (bytes > MAX_BYTES) throw new Error("Memory file exceeds 16 KiB");
-  mutate((entry, now) => {
-    if (entry.dirs.has(name)) throw new Error("Memory file/directory conflict");
-    ensureParents(entry, name, now);
-    entry.bytes += bytes - Buffer.byteLength(entry.files.get(name)?.text ?? "");
-    entry.files.set(name, { text, modifiedAt: now });
-  });
-}
-function mkdirMemory(path28) {
-  const name = validate4(path28);
-  if (!name) {
-    scope();
-    return;
-  }
-  mutate((entry, now) => ensureParents(entry, name, now, true));
-}
-function statMemory(path28) {
-  const name = validate4(path28), entry = workspace();
-  const file = entry?.files.get(name);
-  if (file && !path28.endsWith("/")) return { type: "file", size: Buffer.byteLength(file.text), modifiedAt: file.modifiedAt };
-  const modifiedAt = entry?.dirs.get(name);
-  if (!name || modifiedAt !== void 0) return { type: "directory", size: null, modifiedAt: modifiedAt ?? null };
-  throw new Error("Memory path not found");
-}
-function removeMemory(path28, recursive = false) {
-  const name = validate4(path28);
-  if (!name) throw new Error("Cannot remove memory root");
-  mutate((entry) => {
-    const file = entry.files.get(name);
-    if (file && !path28.endsWith("/")) {
-      entry.bytes -= Buffer.byteLength(file.text);
-      entry.files.delete(name);
-      return;
-    }
-    if (!entry.dirs.has(name)) throw new Error("Memory path not found");
-    const prefix = name + "/";
-    const files2 = [...entry.files.keys()].filter((key) => key.startsWith(prefix));
-    const dirs = [...entry.dirs.keys()].filter((key) => key.startsWith(prefix));
-    if (!recursive && (files2.length || dirs.length)) throw new Error("Directory not empty; recursive removal must be explicit");
-    for (const key of files2) {
-      entry.bytes -= Buffer.byteLength(entry.files.get(key)?.text ?? "");
-      entry.files.delete(key);
-    }
-    for (const key of dirs) entry.dirs.delete(key);
-    entry.dirs.delete(name);
-  });
-}
-function moveMemory(path28, destination) {
-  const source = validate4(path28), target = validate4(destination);
-  if (!source || !target || target.startsWith(source + "/")) throw new Error("Invalid memory move");
-  mutate((entry, now) => {
-    const file = entry.files.get(source);
-    const directory = entry.dirs.has(source);
-    if (!file && !directory || file && path28.endsWith("/")) throw new Error("Memory path not found");
-    if (file && destination.endsWith("/")) throw new Error("Expected memory file destination");
-    if (source === target) return;
-    if (entry.files.has(target) || entry.dirs.has(target)) throw new Error("Memory destination already exists");
-    ensureParents(entry, target, now);
-    if (file) {
-      entry.files.delete(source);
-      entry.files.set(target, file);
-      return;
-    }
-    const prefix = source + "/";
-    for (const [name, value] of [...entry.files]) {
-      if (!name.startsWith(prefix)) continue;
-      const next = target + name.slice(source.length);
-      validate4("memory://" + next);
-      entry.files.delete(name);
-      entry.files.set(next, value);
-    }
-    for (const [name, value] of [...entry.dirs]) {
-      if (name !== source && !name.startsWith(prefix)) continue;
-      const next = target + name.slice(source.length);
-      validate4("memory://" + next);
-      entry.dirs.delete(name);
-      entry.dirs.set(next, value);
-    }
-  });
-}
-function memoryEntries(path28, filesOnly = false) {
-  const key = validate4(path28), entry = workspace();
-  if (key && entry?.files.has(key)) {
-    if (path28.endsWith("/")) throw new Error("Expected memory directory");
-    return [key];
-  }
-  if (key && !entry?.dirs.has(key)) throw new Error("Memory directory not found");
-  const prefix = key ? key + "/" : "";
-  const result5 = [...entry?.files.keys() ?? []].filter((name) => name.startsWith(prefix));
-  if (!filesOnly) for (const name of entry?.dirs.keys() ?? []) {
-    if (name !== key && name.startsWith(prefix)) result5.push(name + "/");
-  }
-  return result5.sort();
-}
-function listMemory(path28) {
-  const key = validate4(path28);
-  const prefix = key ? key + "/" : "";
-  const entries3 = memoryEntries(path28);
-  if (entries3.includes(key)) throw new Error("Expected memory directory");
-  return [...new Set(entries3.map((name) => {
-    const relative2 = name.slice(prefix.length);
-    const slash = relative2.indexOf("/");
-    return slash < 0 ? relative2 : relative2.slice(0, slash + 1);
-  }))].sort();
-}
-var MAX_BYTES, MAX_WORKSPACE_BYTES, MAX_FILES, MAX_DIRECTORIES, MAX_SESSIONS, TTL_MS2, entries;
-var init_memoryStore = __esm({
-  "src/tools/memoryStore.ts"() {
-    "use strict";
-    init_requestContext();
-    MAX_BYTES = 16 * 1024;
-    MAX_WORKSPACE_BYTES = 256 * 1024;
-    MAX_FILES = 128;
-    MAX_DIRECTORIES = 256;
-    MAX_SESSIONS = 256;
-    TTL_MS2 = 24 * 60 * 60 * 1e3;
-    entries = /* @__PURE__ */ new Map();
-  }
-});
-
 // src/tools/resultStore.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
 function owner() {
@@ -49453,7 +49527,7 @@ function getMcpToolDefinitions(piExtraOperators = true) {
   }));
 }
 function getToolDefinitions(piExtraOperators = true) {
-  return [...toolDefinitions, ...operatorToolDefinitions, ...runtimeManagementDefinitions, ...piExtraOperators ? extraOperatorToolDefinitions : []].map((tool) => ({
+  return [...toolDefinitions, ...operatorToolDefinitions, ...runtimeManagementDefinitions, ...memoryLifecycleDefinitions, ...piExtraOperators ? extraOperatorToolDefinitions : []].map((tool) => ({
     ...tool,
     annotations: {
       readOnlyHint: READ_ONLY_TOOLS.has(tool.name),
@@ -49489,6 +49563,7 @@ var init_definitions = __esm({
     init_getToolStat();
     init_operators();
     init_runtime();
+    init_memoryLifecycle();
     init_extra_operators();
     namespaceRegistry = {
       "tools/core": {
@@ -49496,6 +49571,7 @@ var init_definitions = __esm({
         toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"]
       },
       "tools/runtime": { defaultEnabled: true, toolNames: ["shell", "python", ...runtimeManagementNames] },
+      "tools/memory": { defaultEnabled: true, toolNames: ["incarnate", "reincarnate"] },
       "tools/pty": {
         defaultEnabled: true,
         toolNames: [
@@ -49571,8 +49647,8 @@ var init_definitions = __esm({
       find: "Find files using fd or fdfind."
     };
     READ_ONLY_TOOLS = /* @__PURE__ */ new Set(["statFile", "read", "list", "grep", "find", "getContent", "getBufferInfo", "takeScreenshot", "listSessions", "getClipboard", "sleep", "systemInfo", "getToolStat", "listExecutions", "getExecution", "waitExecution"]);
-    DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set(["removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
-    IDEMPOTENT_TOOLS = /* @__PURE__ */ new Set([...READ_ONLY_TOOLS, "mkdir", "resize", "setClipboard"]);
+    DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set(["incarnate", "reincarnate", "removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
+    IDEMPOTENT_TOOLS = /* @__PURE__ */ new Set([...READ_ONLY_TOOLS, "incarnate", "mkdir", "resize", "setClipboard"]);
     OPEN_WORLD_TOOLS = /* @__PURE__ */ new Set(["shell", "python", "type", "sendKey"]);
   }
 });
@@ -58211,6 +58287,7 @@ function readPackageVersion() {
 var VERSION = readPackageVersion();
 
 // src/tools/index.ts
+init_memoryLifecycle();
 init_timeoutWarning();
 init_requestContext();
 init_types();
@@ -59335,6 +59412,7 @@ import { fileURLToPath as fileURLToPath9 } from "node:url";
 var namespaceRegistryGuidance = {
   "tools/core": { description: "Dedicated file read/write/edit and search.", instruction: "Prefer read/write/edit for routine file operations instead of shell redirection or sed -i. Use tools/runtime for one-shot commands or Python code; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress. edit performs exact unique replacements, not arbitrary append/prepend." },
   "tools/runtime": { description: "One-shot shell and Python execution.", instruction: "Use python for Python code instead of shell heredocs; use shell for other non-interactive commands. Both are stateless subprocesses. Normally omit timeout, even for long-running work; expiry automatically detaches. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. Use waitExecution when subsequent work depends on completion. Prefer core read/write/edit for routine file changes; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress." },
+  "tools/memory": { description: "Conversation memory ownership transfer.", instruction: "Use the reincarnation Skill and explicit user authorization before freezing or transferring memory." },
   "tools/pty": { description: "Interactive PTY and terminal session management.", instruction: `Terminal Toolkit exposes a real PTY-backed shell to AI assistants.
 
 Prefer this server over plain non-interactive shell tools whenever the command:
@@ -59381,6 +59459,7 @@ var codemodeDefinition = {
 - Call tools with await tools.<name>({ ...args }); calls resolve to text or structured output and throw on failure.
 - tools/core: read files with read, create/replace with write, modify existing files with edit; prefer these over scripts for routine file edits.
 - tools/runtime: shell for one-shot commands, python for direct Python code execution.
+- tools/memory: explicit conversation memory freeze and ownership transfer.
 - tools/pty: persistent interactive terminal sessions and TTY-dependent work; tools/misc: clipboard, notifications, and timing.
 - At the beginning of each conversation, run await search({namespace: "skills/*"}) once to check for available Skills; if any are returned, inspect relevant Skills and read their SKILL.md as needed. If none are returned (--skills may be disabled), proceed with ordinary tool discovery. Do not repeat initial Skills discovery on every call.
 - Discovery search() returns at most 100 matches per call (default 100; larger limits are capped). Narrow filters when more matches exist.
@@ -59625,6 +59704,9 @@ async function dispatchToolUntracked(manager, name, args2, piExtraOperators = tr
     case "find":
       if (!piExtraOperators) throw new Error("Unknown tool: " + name);
       return await handleExtraOperatorTool(name, args2, signal);
+    case "incarnate":
+    case "reincarnate":
+      return handleMemoryLifecycle(name, args2, signal);
     case "listExecutions":
     case "getExecution":
     case "waitExecution":
@@ -59973,6 +60055,7 @@ init_requestContext();
 import * as fs17 from "fs";
 
 // src/transport/socket.ts
+init_memoryLifecycle();
 init_timeoutWarning();
 init_requestContext();
 init_zod();
@@ -60414,6 +60497,10 @@ async function handleToolRequest(manager, request, onClientConnected, piExtraOpe
       case "find":
         if (!piExtraOperators) throw new Error("Unknown tool: " + method);
         result5 = await handleExtraOperatorTool(method, params, signal);
+        break;
+      case "incarnate":
+      case "reincarnate":
+        result5 = handleMemoryLifecycle(method, params, signal);
         break;
       case "listExecutions":
       case "getExecution":
@@ -62702,7 +62789,7 @@ import { spawnSync as spawnSync4 } from "child_process";
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/linux-sandbox-utils.js
 var import_shell_quote = __toESM(require_shell_quote(), 1);
-import { randomBytes as randomBytes5 } from "node:crypto";
+import { randomBytes as randomBytes6 } from "node:crypto";
 import * as fs22 from "fs";
 import { spawn as spawn6, spawnSync as spawnSync2 } from "node:child_process";
 import { tmpdir as tmpdir4 } from "node:os";
@@ -63225,7 +63312,7 @@ function checkLinuxDependencies(seccompConfig) {
   return { warnings, errors };
 }
 async function initializeLinuxNetworkBridge(httpProxyPort, socksProxyPort) {
-  const socketId = randomBytes5(8).toString("hex");
+  const socketId = randomBytes6(8).toString("hex");
   const httpSocketPath = join17(tmpdir4(), `claude-http-${socketId}.sock`);
   const socksSocketPath = join17(tmpdir4(), `claude-socks-${socketId}.sock`);
   const httpSocatArgs = [

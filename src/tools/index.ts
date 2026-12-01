@@ -1,3 +1,4 @@
+import { handleMemoryLifecycle } from "./memoryLifecycle.js";
 import { installTimeoutWarning } from "../runtime/timeoutWarning.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { createRequestContext, requestContextStorage } from "../requestContext.js";
@@ -81,6 +82,9 @@ async function dispatchToolUntracked(manager: TerminalManager, name: string, arg
     case "find":
       if (!piExtraOperators) throw new Error("Unknown tool: " + name);
       return await handleExtraOperatorTool(name, args, signal);
+    case "incarnate":
+    case "reincarnate":
+      return handleMemoryLifecycle(name, args, signal);
     case "listExecutions":
     case "getExecution":
     case "waitExecution":

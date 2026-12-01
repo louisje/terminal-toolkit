@@ -28,7 +28,7 @@ test("grep shares the 50 KiB output limit across all sources", async () => {
 });
 
 test("core operators are always enabled; extra operators are optional", () => {
-  for (const [extra, expected] of [[false, 31], [true, 34]] as const) {
+  for (const [extra, expected] of [[false, 33], [true, 36]] as const) {
     const names = getToolDefinitions(extra).map((tool) => tool.name);
     assert.equal(names.length, expected);
     for (const name of ["read", "write", "edit", "shell"]) assert.ok(names.includes(name));

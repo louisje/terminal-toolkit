@@ -56,6 +56,20 @@ test("working memory across direct/socket MCP and Codemode", {skip:process.platf
         assert.notEqual((await call("moveFile",{path:nested,destination:"memory://empty/todo.txt"},a)).isError,true);
         assert.match((await call("read",{path:"memory://empty/todo.txt"},a)).content[0].text,/done/);
         assert.notEqual((await call("removeFile",{path:"memory://empty",recursive:true},a)).isError,true);
+        const c="C-"+socket+"-"+codemode, d="D-"+socket+"-"+codemode;
+        const token=JSON.parse((await call("incarnate",{},a)).content[0].text).token;
+        assert.match((await call("write",{path,content:"blocked"},a)).content[0].text,/read-only/);
+        assert.match((await call("reincarnate",{token},b)).content[0].text,/already/);
+        assert.notEqual((await call("reincarnate",{token},c)).isError,true);
+        assert.notEqual((await call("write",{path,content:"reborn"},c)).isError,true);
+        assert.match((await call("read",{path},a)).content[0].text,/reborn/);
+        assert.match((await call("reincarnate",{token},d)).content[0].text,/consumed/);
+        const next=JSON.parse((await call("incarnate",{},c)).content[0].text).token;
+        assert.notEqual((await call("reincarnate",{token:next},d)).isError,true);
+        assert.match((await call("read",{path},a)).content[0].text,/not found/);
+        assert.match((await call("read",{path},c)).content[0].text,/reborn/);
+        assert.match((await call("write",{path,content:"blocked"},c)).content[0].text,/read-only/);
+
       } finally {await client.close();}
     }
   } finally {if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}

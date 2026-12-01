@@ -10,6 +10,8 @@
 
 ### Conversation working memory
 
+- [ ] 投胎／重生（已啟動）：暫態單一記憶、今生讀寫／上輩子唯讀；自動化驗收已完成，待正式環境驗收。持久化暫緩。
+
 - [ ] 正式環境驗證 standard MCP / Codemode 對話隔離、重新連線與對話分支；目前實作進度見 NOTE，契約見 [working memory](docs/working-memory.md)。
 
 ### Skills 探索分頁

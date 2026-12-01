@@ -80,8 +80,8 @@ test('discovery descriptions stay short and detailed guidance appears only on de
 
 test('search({namespace:"tools/*"}) with no arguments returns every enabled tool without the default search limit', {timeout:20000}, async () => {
   const all = await evaluate('text(await search({namespace:"tools/*"}))', true);
-  assert.equal(all.length, 34);
-  assert.ok(all.every(t => ['tools/core','tools/runtime','tools/pty','tools/misc'].includes(t.namespace) && t.name && t.description));
+  assert.equal(all.length, 36);
+  assert.ok(all.every(t => ['tools/core','tools/runtime','tools/memory','tools/pty','tools/misc'].includes(t.namespace) && t.name && t.description));
   assert.ok(all.some(t => t.name === 'shell'));
   assert.deepEqual(await evaluate('text(await search({namespace:"tools/*"}))', true), all);
   const limited = await evaluate('text(await search({namespace:"tools/*",limit:5}))', true);
@@ -90,7 +90,7 @@ test('search({namespace:"tools/*"}) with no arguments returns every enabled tool
 
 test('namespace discovery lists categories and filters tools', {timeout:20000}, async () => {
   const result = await evaluate('text({categories:(await search({namespace:"tools/*"})).map(x=>x.namespace).filter((x,i,a)=>a.indexOf(x)===i).map(name=>({name})),pty:await describe({namespace:"tools/pty"}),misc:await describe({namespace:"tools/misc"}),pi:await describe({namespace:"tools/core"}),filtered:await search({namespace:"tools/misc"})})', true);
-  assert.deepEqual(new Set(result.categories.map(n => n.name)), new Set(['tools/core','tools/runtime','tools/pty','tools/misc']));
+  assert.deepEqual(new Set(result.categories.map(n => n.name)), new Set(['tools/core','tools/runtime','tools/memory','tools/pty','tools/misc']));
   assert.ok(result.pi.tools.some(t => t.name === 'write'));
   assert.ok(result.pty.tools.some(t => t.name === 'createSession'));
   assert.ok(result.misc.tools.some(t => t.name === 'notify'));

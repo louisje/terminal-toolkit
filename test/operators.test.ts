@@ -17,7 +17,7 @@ async function finishBackground(response: Awaited<ReturnType<typeof handleOperat
 
 test("tool definitions expose all operators by default", () => {
   const definitions = getToolDefinitions();
-  assert.equal(definitions.length, 34);
+  assert.equal(definitions.length, 36);
   assert.deepEqual(definitions, getToolDefinitions(true));
   for (const name of ["read", "write", "edit", "python", "shell", "list", "grep", "find"]) {
     assert.ok(definitions.some(tool => tool.name === name), `${name} should be enabled by default`);
@@ -26,7 +26,7 @@ test("tool definitions expose all operators by default", () => {
 
 test("namespace registry covers every tool and preserves enabled defaults", () => {
   const namespaces = Object.keys(namespaceRegistry);
-  assert.deepEqual(namespaces, ["tools/core", "tools/runtime", "tools/pty", "tools/misc"]);
+  assert.deepEqual(namespaces, ["tools/core", "tools/runtime", "tools/memory", "tools/pty", "tools/misc"]);
   assert.ok(Object.values(namespaceRegistry).every(config => config.defaultEnabled));
   const names = Object.values(namespaceRegistry).flatMap(config => [...config.toolNames]);
   assert.equal(new Set(names).size, names.length);

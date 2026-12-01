@@ -1,3 +1,4 @@
+import { handleMemoryLifecycle } from "../tools/memoryLifecycle.js";
 import { supportsTimeoutWarning, timeoutWarningScope } from "../runtime/timeoutWarning.js";
 import * as fs from "fs";
 import { requestContextStorage, type RequestContext } from "../requestContext.js";
@@ -408,6 +409,10 @@ async function handleToolRequest(
       case "find":
         if (!piExtraOperators) throw new Error("Unknown tool: " + method);
         result = await handleExtraOperatorTool(method, params, signal);
+        break;
+      case "incarnate":
+      case "reincarnate":
+        result = handleMemoryLifecycle(method, params, signal);
         break;
       case "listExecutions":
       case "getExecution":
