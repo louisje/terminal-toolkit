@@ -25,7 +25,7 @@ for (const proxy of [false,true]) for (const codemode of [false,true]) {
         arguments:codemode?{code:`text(await tools.${name}(${JSON.stringify(args)}))`}:args,
         ...(remainingMs===undefined?{}:{_meta:hint(remainingMs)})
       });
-      const detached=await call("shell",{command:"sleep 2; printf deadline-ok"},10500);
+      const detached=await call("shell",{command:"sleep 2; printf deadline-ok"},16000);
       assert.notEqual(detached.isError,true,JSON.stringify(detached));
       const executionId=detached.content[0].text.match(/executionId: ([\w-]+)/)?.[1];
       assert.ok(executionId,JSON.stringify(detached));

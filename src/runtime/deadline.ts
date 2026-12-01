@@ -2,10 +2,13 @@ import { requestContextStorage } from "../requestContext.js";
 
 // Reserve once against the earliest hard deadline, not once per nesting level.
 export const DEADLINE_MARGIN_MS = 10_000;
+// Separate transport reserve: apply to the original upstream deadline only.
+export const RESPONSE_MARGIN_MS = 5_000;
 
 export function getDeadline(): number | undefined {
   const context = requestContextStorage.getStore();
-  const deadlines = [context?.responseDeadline?.deadlineAt, context?.localDeadlineAt]
+  const upstream = context?.responseDeadline?.deadlineAt;
+  const deadlines = [typeof upstream === "number" && Number.isFinite(upstream) ? upstream - RESPONSE_MARGIN_MS : undefined, context?.localDeadlineAt]
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   return deadlines.length ? Math.min(...deadlines) : undefined;
 }

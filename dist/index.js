@@ -40183,7 +40183,8 @@ var init_getToolStat = __esm({
 // src/runtime/deadline.ts
 function getDeadline() {
   const context = requestContextStorage.getStore();
-  const deadlines = [context?.responseDeadline?.deadlineAt, context?.localDeadlineAt].filter((value) => typeof value === "number" && Number.isFinite(value));
+  const upstream = context?.responseDeadline?.deadlineAt;
+  const deadlines = [typeof upstream === "number" && Number.isFinite(upstream) ? upstream - RESPONSE_MARGIN_MS : void 0, context?.localDeadlineAt].filter((value) => typeof value === "number" && Number.isFinite(value));
   return deadlines.length ? Math.min(...deadlines) : void 0;
 }
 function deriveDeadline(timeoutMs, now = Date.now()) {
@@ -40221,12 +40222,13 @@ function withDeadline(deadlineAt, callback) {
     localDeadlineAt: Math.min(getDeadline() ?? Infinity, deadlineAt)
   }, callback);
 }
-var DEADLINE_MARGIN_MS;
+var DEADLINE_MARGIN_MS, RESPONSE_MARGIN_MS;
 var init_deadline = __esm({
   "src/runtime/deadline.ts"() {
     "use strict";
     init_requestContext();
     DEADLINE_MARGIN_MS = 1e4;
+    RESPONSE_MARGIN_MS = 5e3;
   }
 });
 
