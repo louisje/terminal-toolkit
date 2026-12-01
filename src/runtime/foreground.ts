@@ -37,7 +37,7 @@ export async function runForeground(manager: ExecutionManager, options: Executio
     if (!completed && (timeout === 0 || execution.info.finishedAt === undefined)) {
       execution.detach();
       return result("Execution moved to background.\n\nexecutionId: " + execution.info.executionId +
-        "\n\nUse getExecution() to inspect its status and output paths, or waitExecution() to wait for completion.");
+        "\n\nUse waitExecution() if subsequent work depends on completion. Otherwise proceed with independent work; use getExecution() to inspect status and output paths when needed. Avoid frequent polling.");
     }
     const info = execution.info;
     if (info.error) return result(info.error, true);

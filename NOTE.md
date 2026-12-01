@@ -17,6 +17,8 @@
 
 ## Recently Completed
 
+- Runtime agent guidance：shell()/python() 預設自然背景化，timeout=0 僅供明確要求或必要並行；同步標準 MCP、Codemode、namespace、內建 Skill、背景回覆及文件。初次完整回歸 1 項舊描述斷言失敗；已更新斷言並補齊 Codemode 指引，針對性測試 6/6、build 及完整回歸通過，待提交與部署驗收。
+
 - Runtime Execution Manager v1：2026-11-24 完成 macOS 驗收（`fa2ed74`），詳見 [設計與驗收](docs/runtime-execution-design.md)。
 - Response timeout warning：已部署初版（Toolkit `0fb6217`、Tunnel Client `62e43a6`），正式環境基本功能正常；未刻意觸發上游逾時。
 - In-Memory Result Store：詳見 [輸出策略](docs/output-policy.md)。

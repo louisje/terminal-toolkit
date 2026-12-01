@@ -4,6 +4,8 @@
 
 shell() and python() share a server-owned execution registry and file-backed stdout/stderr. Timeout means foreground wait, not process lifetime: default 90 seconds, zero immediately backgrounds after successful spawn, positive values capped at 90 seconds, negative rejected. Foreground completion preserves existing output/error format. Background response is successful and contains only executionId and guidance to getExecution()/waitExecution(). No partial output. The independent 100-second watchdog applies at the MCP entrypoint.
 
+Agent guidance: normally omit timeout for shell() and python(), regardless of expected duration. Let the runtime detach automatically. Reserve timeout=0 for explicit requests or necessary immediate concurrency. After detachment, prefer waitExecution() when further work depends on completion; otherwise proceed with independent work and avoid frequent polling.
+
 ## Architecture
 
 Register before spawning; retain ownership across foreground/background transition. Separate status (starting/running/completed/failed/cancelling/cancelled) from background flag. Track PID, tool, timestamps, exit code, signal, output sizes and truncation. Preserve process-tree termination and Python stdin semantics. Resolve completion only after output is flushed. Handle spawn errors, timeout/exit/cancel races, and detach the foreground abort listener atomically. A foreground abort kills the process; a detached execution survives client disconnect. Socket Server owns remote executions; standalone server owns local executions. No restart recovery or cross-server sharing in v1.

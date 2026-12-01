@@ -38,7 +38,18 @@ test('flat MCP descriptions independently guide tool selection and PTY safety', 
   const definitions = getMcpToolDefinitions(false);
   const description = (name: string) => definitions.find(t => t.name === name)!.description;
   assert.match(description('shell'), /non-interactive/);
-  assert.match(description('shell'), /PTY for long-running/);
+  assert.match(description('shell'), /PTY when interaction/);
+  for (const name of ['shell', 'python']) {
+    for (const definitions of [getMcpToolDefinitions(), getCodemodeToolDefinitions()]) {
+      const tool = definitions.find(t => t.name === name)!;
+      const guidance = tool.instruction ?? tool.description;
+      assert.match(guidance, /Normally omit timeout/);
+      assert.match(guidance, /automatically in the background/);
+      assert.match(guidance, /timeout=0 only if explicitly requested or immediate concurrency is necessary/);
+      assert.match(guidance, /waitExecution when subsequent work depends on completion/);
+      assert.match(tool.inputSchema.properties.timeout.description, /Normally omit/);
+    }
+  }
   assert.match(description('type'), /persistent interactive PTY/);
   assert.match(description('type'), /autoSubmit=true/);
   assert.match(description('sendKey'), /type\(autoSubmit=true\)/);

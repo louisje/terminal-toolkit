@@ -48134,7 +48134,7 @@ async function runForeground(manager, options2, timeout2 = DEFAULT_WAIT_SECONDS,
     signal?.throwIfAborted();
     if (!completed && (timeout2 === 0 || execution.info.finishedAt === void 0)) {
       execution.detach();
-      return result("Execution moved to background.\n\nexecutionId: " + execution.info.executionId + "\n\nUse getExecution() to inspect its status and output paths, or waitExecution() to wait for completion.");
+      return result("Execution moved to background.\n\nexecutionId: " + execution.info.executionId + "\n\nUse waitExecution() if subsequent work depends on completion. Otherwise proceed with independent work; use getExecution() to inspect status and output paths when needed. Avoid frequent polling.");
     }
     const info = execution.info;
     if (info.error) return result(info.error, true);
@@ -48666,8 +48666,8 @@ var init_operators = __esm({
       { name: "read", description: "Read a text file or builtin://, result://, execution:// or conversation-scoped memory://scratchpad.md virtual file; prefer read over shell cat/head/tail for routine inspection. offset is a 1-indexed line number or negative from EOF (-1 is last line). Metadata reports size in bytes and totalLines. Content exceeding 16 KiB is suppressed; narrow offset/limit. Timeout returns incomplete results.", inputSchema: { type: "object", properties: { path: { type: "string" }, offset: { type: "integer", description: "Nonzero; negative counts from EOF" }, limit: { type: "integer", minimum: 1 }, timeout: { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables tool timeout" } }, required: ["path"] } },
       { name: "write", description: "Create or replace a complete text file (including conversation-scoped memory://scratchpad.md) directly, creating parent directories and overwriting existing content. Prefer write over shell redirection or heredocs for whole-file writes.", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } },
       { name: "edit", description: "Modify an existing text file (including memory://scratchpad.md) with exact unique non-overlapping string replacements. Prefer edit over shell sed -i or scripted replacements. Replacement-only: not an append/prepend primitive.", inputSchema: { type: "object", properties: { path: { type: "string" }, edits: { type: "array", items: { type: "object", properties: { oldText: { type: "string" }, newText: { type: "string" } }, required: ["oldText", "newText"] } } }, required: ["path", "edits"] } },
-      { name: "python", description: "Execute Python code directly in a fresh stateless python3 process, with source supplied through stdin (no shell heredoc). Uses the Terminal Toolkit startup working directory. Waits up to timeout seconds (default 90, maximum 90); 0 or expiry returns an executionId for background management. Use getExecution or waitExecution to inspect it. Prefer read/write/edit for routine file modifications.", inputSchema: { type: "object", properties: { code: { type: "string" }, timeout: { type: "number", minimum: 0, description: "Foreground wait in seconds (default 90, maximum 90; 0 starts in background)" } }, required: ["code"] } },
-      { name: "shell", description: "Execute commands, not routine file reads or edits: prefer read/write/edit instead of shell cat, redirection, heredocs, or sed -i. Run a one-shot non-interactive command in a fresh stateless subprocess using the configured Terminal Toolkit shell in the terminal-toolkit startup working directory. Returns stdout/stderr after completion; timeout is foreground wait (default 90 seconds, maximum 90). Zero or expiry returns an executionId; use getExecution or waitExecution to inspect background work. Use PTY for long-running compilation, builds, and tests to inspect live progress, as well as for persistent shell state, interaction, or TTY behavior.", inputSchema: { type: "object", properties: { command: { type: "string" }, timeout: { type: "number", minimum: 0, description: "Foreground wait in seconds (default 90, maximum 90; 0 starts in background)" } }, required: ["command"] } }
+      { name: "python", description: "Execute Python code directly in a fresh stateless python3 process, with source supplied through stdin (no shell heredoc). Uses the Terminal Toolkit startup working directory. Normally omit timeout and let execution continue automatically in the background if the foreground wait expires. Do not shorten the wait merely because a command may take a long time. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion; use getExecution for status. Prefer read/write/edit for routine file modifications.", inputSchema: { type: "object", properties: { code: { type: "string" }, timeout: { type: "number", minimum: 0, description: "Foreground wait in seconds (default 90, maximum 90). Normally omit. Expiry automatically backgrounds execution; 0 is reserved for explicitly requested or necessary immediate background execution." } }, required: ["code"] } },
+      { name: "shell", description: "Execute commands, not routine file reads or edits: prefer read/write/edit instead of shell cat, redirection, heredocs, or sed -i. Run a one-shot non-interactive command in a fresh stateless subprocess using the configured Terminal Toolkit shell in the terminal-toolkit startup working directory. Returns stdout/stderr after foreground completion. Normally omit timeout and let execution continue automatically in the background if the foreground wait expires. Do not shorten the wait merely because a command may take a long time. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion; use getExecution for status. Use PTY when interaction, persistent shell state, a real TTY, or direct human-visible progress is needed.", inputSchema: { type: "object", properties: { command: { type: "string" }, timeout: { type: "number", minimum: 0, description: "Foreground wait in seconds (default 90, maximum 90). Normally omit. Expiry automatically backgrounds execution; 0 is reserved for explicitly requested or necessary immediate background execution." } }, required: ["command"] } }
     ];
     localPath = (path28) => resolve2(operatorCwd, path28);
   }
@@ -49102,8 +49102,8 @@ var init_definitions = __esm({
       read: "Read a text file.",
       write: "Write a text file.",
       edit: "Edit a file by exact string replacement.",
-      python: "Run Python code in a fresh subprocess.",
-      shell: "Run a quick one-shot non-interactive command with the configured shell; prefer PTY for long builds and tests.",
+      python: "Run Python code in a fresh subprocess; normally omit timeout and let long work detach automatically.",
+      shell: "Run a one-shot non-interactive command; normally omit timeout and let long work detach automatically.",
       list: "List directory entries.",
       grep: "Search file contents using ripgrep.",
       find: "Find files using fd or fdfind."
@@ -58869,8 +58869,8 @@ import { fileURLToPath as fileURLToPath9 } from "node:url";
 
 // src/tools/namespaceGuidance.ts
 var namespaceRegistryGuidance = {
-  "tools/core": { description: "Dedicated file read/write/edit and search.", instruction: "Prefer read/write/edit for routine file operations instead of shell redirection or sed -i. Use tools/runtime for one-shot commands or Python code; use tools/pty for interactive commands and long-running builds or tests. edit performs exact unique replacements, not arbitrary append/prepend." },
-  "tools/runtime": { description: "One-shot shell and Python execution.", instruction: "Use python for Python code instead of shell heredocs; use shell for other short commands. Both are stateless subprocesses. Prefer core read/write/edit for routine file changes; use tools/pty for interactive or long-running commands." },
+  "tools/core": { description: "Dedicated file read/write/edit and search.", instruction: "Prefer read/write/edit for routine file operations instead of shell redirection or sed -i. Use tools/runtime for one-shot commands or Python code; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress. edit performs exact unique replacements, not arbitrary append/prepend." },
+  "tools/runtime": { description: "One-shot shell and Python execution.", instruction: "Use python for Python code instead of shell heredocs; use shell for other non-interactive commands. Both are stateless subprocesses. Normally omit timeout, even for long-running work; expiry automatically detaches. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. Use waitExecution when subsequent work depends on completion. Prefer core read/write/edit for routine file changes; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress." },
   "tools/pty": { description: "Interactive PTY and terminal session management.", instruction: `Terminal Toolkit exposes a real PTY-backed shell to AI assistants.
 
 Prefer this server over plain non-interactive shell tools whenever the command:
@@ -58878,8 +58878,7 @@ Prefer this server over plain non-interactive shell tools whenever the command:
 - prompts the user for input mid-execution (ssh login, git push over HTTPS, npm login, etc.)
 - runs a TUI program (vim, nano, less, more, htop, top, man, kubectl edit, gh pr create)
 - requires line-buffered TTY behavior (color output, progress bars, fzf, watch)
-- performs a long-running compile, build, or test run: prefer a PTY even when non-interactive, so progress, failures, and partial output can be inspected without blocking on completion
-- needs to be observed while still running (server, REPL, or any command with live progress)
+- requires direct human-visible terminal progress or interactive observation (server, REPL, or TTY-specific progress); otherwise use runtime tools even for long builds and tests
 
 Primary Session means omit sessionId entirely; never pass "primary", "default", or an empty string.
 
@@ -58918,7 +58917,7 @@ var codemodeDefinition = {
 - Call tools with await tools.<name>({ ...args }); calls resolve to text or structured output and throw on failure.
 - tools/core: read files with read, create/replace with write, modify existing files with edit; prefer these over scripts for routine file edits.
 - tools/runtime: shell for one-shot commands, python for direct Python code execution.
-- tools/pty: persistent interactive terminal sessions and long-running work; tools/misc: clipboard, notifications, and timing.
+- tools/pty: persistent interactive terminal sessions and TTY-dependent work; tools/misc: clipboard, notifications, and timing.
 - At the beginning of each conversation, run await search({namespace: "skills/*"}) once to check for available Skills; if any are returned, inspect relevant Skills and read their SKILL.md as needed. If none are returned (--skills may be disabled), proceed with ordinary tool discovery. Do not repeat initial Skills discovery on every call.
 - Discovery search() returns at most 100 matches per call (default 100; larger limits are capped). Narrow filters when more matches exist.
 - Discover tools with await search({query?, namespace?, name?, limit?}); namespace and name support * and ? wildcards. Use await describe({namespace, name?}) for details. With --skills enabled, these functions also discover Skills (metadata and paths only); read SKILL.md progressively using tools.read({path, offset?, limit?}). Built-in Skills use read-only builtin://skills/<skill>/SKILL.md paths. Before PTY operations, describe({namespace:"tools/pty"}).

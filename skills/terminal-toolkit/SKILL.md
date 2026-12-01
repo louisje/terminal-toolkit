@@ -18,7 +18,7 @@ For complex or long-running work, optionally read `builtin://skills/scratchpad/S
 ## Default rule
 
 Discover `read`, `write`, and `edit` under `tools/core` before choosing `shell`. Use these for direct text-file
-operations and `shell` for short one-shot, non-interactive commands. These avoid
+operations and `shell` for one-shot, non-interactive commands. These avoid
 unnecessary PTY interaction and return their result directly.
 
 Use the PTY/session tools when the user's real shell matters. The five reasons below
@@ -66,7 +66,7 @@ because Bash cannot be used.
 
 ## Long-running compilation, builds, and tests
 
-For non-interactive long-running work, prefer `shell({command, timeout: 0})` or `python({code, timeout: 0})`. Both return an `executionId`; inspect progress with `getExecution`, `waitExecution`, and `read({path: "execution://<id>/stdout"})` (or `stderr`). `waitExecution` timing out does not cancel the job. Use `cancelExecution` to terminate its process tree and `removeExecution` to clean up finished records. The default foreground wait is 90 seconds (maximum 90); expiry detaches instead of killing the process. Detached jobs survive MCP client disconnects, but not normal owner-server shutdown; no restart recovery exists in v1.
+For non-interactive work, prefer `shell({command})` or `python({code})` without specifying timeout, even for long-running work. Do not shorten the foreground wait merely because execution may take a long time. Use `timeout: 0` only when explicitly requested or immediate concurrency is necessary. If execution automatically detaches and returns an `executionId`, use `waitExecution` when subsequent work depends on completion; otherwise proceed with independent work. Use `getExecution` for status or `read({path: "execution://<id>/stdout"})` (or `stderr`) for output; avoid frequent polling. `waitExecution` timing out does not cancel the job. Use `cancelExecution` to terminate its process tree and `removeExecution` to clean up finished records. The default foreground wait is 90 seconds (maximum 90); expiry detaches instead of killing the process. Detached jobs survive MCP client disconnects, but not normal owner-server shutdown; no restart recovery exists in v1.
 
 Use PTY when interaction, TTY features, persistent shell state, or direct human-visible terminal output is needed, not merely because a build or test takes a long time. Inspect the Primary Session before using it; never interrupt occupied work.
 
@@ -84,7 +84,7 @@ Four core operators are enabled by default:
   stdout/stderr directly when completed within its foreground wait; timeout=0 or wait expiry returns an executionId for background management. It does not inherit PTY cwd,
   exports, aliases, or other state changed during the terminal session.
 
-Prefer these operators for routine file work and quick one-shot commands. Do not use the
+Prefer these operators for routine file work and one-shot non-interactive commands. Do not use the
 PTY `type` → `getContent` loop merely to emulate what an operator can do directly.
 
 ## Session terminology for AI agents
