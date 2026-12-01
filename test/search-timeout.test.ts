@@ -91,8 +91,9 @@ test("physical list observes timeout and cancellation", async () => {
   } finally {await rm(dir,{recursive:true,force:true});}
 });
 
-test("watchdog aborts search rather than returning a partial success", async () => {
+test("search returns incomplete results before the inherited watchdog deadline", async () => {
   const {withToolWatchdog} = await import("../src/tools/watchdog.ts");
   const path = storeResult("other\n".repeat(500000))!;
-  await assert.rejects(withToolWatchdog("grep",signal=>handleExtraOperatorTool("grep",{path,pattern:"absent",timeout:0},signal),undefined,5),/safety deadline/);
+  const partial = await withToolWatchdog("grep",signal=>handleExtraOperatorTool("grep",{path,pattern:"absent",timeout:0},signal),undefined,5000);
+  assert.match(partial.content[0].text,/timedOut=true incomplete=true/);
 });

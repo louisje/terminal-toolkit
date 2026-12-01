@@ -4,7 +4,7 @@
 
 | Layer | Policy | On expiry |
 | --- | --- | --- |
-| Tool foreground wait | 90 seconds default and maximum | shell/python detach and return executionId; waitExecution returns current metadata |
+| Tool foreground wait | 60 seconds default, 90 seconds maximum | shell/python detach and return executionId; waitExecution returns current metadata |
 | Request watchdog | 100 seconds | Return tool error and request cooperative cancellation |
 | Tunnel Client response_timeout | Upstream supplied (observed 120 seconds) | Stop forwarding, retire request ID where safe, discard late response |
 
@@ -18,9 +18,9 @@ Runtime foreground wait starts after execution readiness; the watchdog starts ea
 
 ## Upstream deadline
 
-Tunnel Client derives its absolute deadline from polledAt plus response_timeout and forwards a metadata hint. Terminal Toolkit parses the hint but does not dynamically adjust its local deadlines. No Tunnel Client changes are required for this policy. At the upstream deadline minus 10 seconds (normally 110 seconds), a best-effort warning may trigger early detach for shell/python or early metadata return for waitExecution. ACK is not completion and never extends the deadline. Other tools ignore the warning. See [warning protocol](response-timeout-warning.md).
+Tunnel Client derives its absolute deadline from polledAt plus response_timeout and forwards a metadata hint. Terminal Toolkit uses the hint to shorten local deadlines via [Deadline propagation](deadline-propagation-design.md). No Tunnel Client changes are required for this policy. At the upstream deadline minus 10 seconds (normally 110 seconds), a best-effort warning may trigger early detach for shell/python or early metadata return for waitExecution. ACK is not completion and never extends the deadline. Other tools ignore the warning. See [warning protocol](response-timeout-warning.md).
 
-The intended margins (90/100/110/120 seconds) assume a 120-second upstream budget and negligible dispatch delay. A shorter upstream timeout or queueing can change the ordering. Avoid reaching the upstream deadline to reduce lost responses and dangling work; do not disable enforcement or rely on it for ordinary flow control.
+The normal runtime default and safety boundaries (60/100/110/120 seconds) assume a 120-second upstream budget and negligible dispatch delay. A shorter upstream timeout or queueing can change the ordering. Avoid reaching the upstream deadline to reduce lost responses and dangling work; do not disable enforcement or rely on it for ordinary flow control.
 
 ## Response contract
 

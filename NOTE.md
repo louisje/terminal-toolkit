@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- Deadline propagation：以 `af628dd` 為基線，Runtime 預設 60 秒／上限 90 秒及工具描述同步完成；新增共用期限 helper 與 RequestContext.localDeadlineAt，build 與針對性測試 21/21 通過。已接入 CodeMode、WatchDog 與 Runtime 動態等待；build 及回歸 30/30、含新增期限背景化及 waitExecution 測試 23/23 通過。Filesystem 動態等待已實作，timeout=0 仍遵守父期限，預算不足回傳空的部分結果。初次測試更新舊 WatchDog 行為斷言後，並行測試 19/20（既有實體搜尋子程序首筆結果時序失敗），單獨重跑 search-timeout 7/7 通過。跨 Socket／Headless × Standard／CodeMode 四種期限整合測試 4/4 通過；新增副作用預算防護及選用 DEADLINE_TRACE，build 與針對性回歸 31/31 通過。完整 npm test 222 項（220 通過、2 略過、0 失敗），既有 timeout warning 與取消測試通過；lint 0 errors／26 warnings。此階段實作與自動化驗收完成；下一步部署後驗收實際上游期限、堵塞及時鐘變動，詳見 [設計](docs/deadline-propagation-design.md)。尚未部署。
+
 - VFS workspace：以 `996b3f6` 為基線，統一虛擬 Provider 分派，擴充 memory 多檔及巢狀目錄，保留 execution 串流與 result 唯讀，增加 builtin 目錄搜尋。詳見 [VFS 設計](docs/vfs-design.md)。針對性測試 28/28、完整回歸 211 項（209 通過、2 略過、0 失敗），包含 direct/socket MCP 與 Codemode 四種整合模式。第二階段新增 mkdir/removeFile/moveFile/statFile，空目錄、原子記憶操作及 Socket MCP result:// 分派修正。完整回歸先因舊工具數量斷言失敗（已修正），再次因搜尋逾時測試未收到首筆結果失敗；單獨重跑 search/memory integration 與 VFS 7/7 通過。第三階段將實體 backend 移入 physicalProvider.ts，所有核心檔案工具統一 Provider 分派，保留原生 rg/fd、串流及取消。針對性測試 22/22，完整回歸 212 項（210 通過、2 略過、0 失敗），Lint 0 errors / 26 warnings。第四階段新增實體 removeFile（檔案、symlink、空目錄）及 moveFile（同 filesystem regular file、link/unlink 不覆寫），不支援實體遞迴刪除及目錄移動。內建 Skills 與 Outland Todo Skill 已更新，VFS 針對性測試 6/6 通過。第四階段首次全量回歸有 1 項既有 Timeout Warning 時序失敗，針對性重跑 9/9 通過；最終完整回歸 213 項（211 通過、2 略過、0 失敗），補齊唯讀 Provider 修改拒絕測試。待提交及正式環境部署驗收。
 
 - Conversation working memory：已實作 memory://scratchpad.md、六支核心檔案工具及內建 scratchpad Skill；完整回歸 207 項（205 通過、2 略過、0 失敗），四種 MCP SDK 整合模式通過；內建 Skills 優先排序及相關測試通過。已提交 `5be9fb3`，待部署驗收。新增 getToolStat() conversation scope，四種整合模式及探索隔離測試通過，完整回歸 207 項（205 通過、2 略過、0 失敗），待提交。詳見 [設計](docs/working-memory.md)。

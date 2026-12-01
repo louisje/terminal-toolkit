@@ -3,6 +3,8 @@ import { CodemodeSandbox, loadQuickJSWasm, type CodemodeTool } from "@earendil-w
 import { fileURLToPath } from "node:url";
 import type { TerminalManager } from "../terminal/index.js";
 import { getCodemodeToolDefinitions, type ToolDefinition } from "./definitions.js";
+import { deriveDeadline, withDeadline } from "../runtime/deadline.js";
+import { requestContextStorage } from "../requestContext.js";
 import { dispatchTool } from "./index.js";
 import { namespaceRegistryGuidance } from "./namespaceGuidance.js";
 import { trackCall, recordSearch, recordDescribe } from "./stats.js";
@@ -46,6 +48,8 @@ export async function runCodemodeWithDispatch(
     throw new Error("codemode timeoutMs must be an integer between 1 and 100000");
   }
   const timeoutMs = requestedTimeout === undefined ? 100_000 : Number(requestedTimeout);
+  const deadlineAt = deriveDeadline(timeoutMs);
+  const requestContext = requestContextStorage.getStore() ?? {};
   const summaries = definitions.map(definition => ({
     name: definition.name,
     namespace: definition.namespace,
@@ -61,7 +65,7 @@ export async function runCodemodeWithDispatch(
     execute: async (value, context) => {
       const params = (value ?? {}) as Record<string, unknown>;
       if (typeof params.path === "string" && isResultPath(params.path)) throw new Error("result:// paths are not supported in Codemode");
-      const result = await dispatch(definition.name, params, context.signal) as ToolResult;
+      const result = await requestContextStorage.run(requestContext, () => withDeadline(deadlineAt, () => dispatch(definition.name, params, context.signal))) as ToolResult;
       if (result.isError) throw new Error(result.content?.filter(c => c.type === "text").map(c => c.text).join("\n") || `Tool ${definition.name} failed`);
       if (result.structuredContent !== undefined) return result.structuredContent;
       const content = result.content ?? [];
@@ -123,7 +127,9 @@ export async function runCodemodeWithDispatch(
     workerUrl: new URL("./codemode-worker.js", import.meta.url),
   });
   try {
-    const result = await sandbox.execute(code, { signal });
+    const remainingMs = Math.floor(deadlineAt - Date.now());
+    if (remainingMs <= 0) throw new Error("Codemode deadline exhausted");
+    const result = await withDeadline(deadlineAt, () => sandbox.execute(code, { signal, timeoutMs: remainingMs }));
     const content = result.output.map(item => item.type === "text"
       ? { type: "text" as const, text: limitCodemodeText(item.text) }
       : { type: "image" as const, data: item.data, mimeType: item.mimeType });

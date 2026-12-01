@@ -1,3 +1,4 @@
+import { effectiveToolTimeout } from "../runtime/deadline.js";
 import { StringDecoder } from "node:string_decoder";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
@@ -13,7 +14,9 @@ export async function readRange(args: Args, parent?: AbortSignal) {
   parent?.addEventListener("abort", abort, { once: true });
   if (parent?.aborted) abort();
   const timeout = args.timeout ?? 30;
-  const timer = timeout ? setTimeout(abort, timeout * 1000) : undefined;
+  const waitMs = effectiveToolTimeout("read", timeout === 0 ? Infinity : timeout * 1000);
+  if (waitMs === 0) abort();
+  const timer = waitMs > 0 && Number.isFinite(waitMs) ? setTimeout(abort, waitMs) : undefined;
   const signal = controller.signal;
   let size: number | null = null, totalLines: number | null = null;
   let handle: Awaited<ReturnType<typeof open>> | undefined;
@@ -21,6 +24,11 @@ export async function readRange(args: Args, parent?: AbortSignal) {
   let oversized = false;
   const offset = args.offset ?? 1;
   try {
+    if (parent?.aborted) throw new Error("Tool call aborted");
+    if (signal.aborted) return { content: [
+      { type: "text" as const, text: "" },
+      { type: "text" as const, text: "[read-metadata] " + JSON.stringify({ size, totalLines, timedOut: true, incomplete: true }) },
+    ] };
     let path = args.path;
     const source = await filesystemProvider(path).read(path);
     if ("buffer" in source) memory = source.buffer;

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { reclaimStaleInstances } from "../src/runtime/retention.ts";
 import { ExecutionManager } from "../src/runtime/manager.ts";
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS, runForeground } from "../src/runtime/foreground.ts";
+import { withDeadline, DEADLINE_MARGIN_MS } from "../src/runtime/deadline.ts";
 import { handleRuntimeManagement } from "../src/tools/runtime.ts";
 import { readExecutionPath, readExecutionPage, listExecutionPaths, findExecutionPaths } from "../src/runtime/virtual.ts";
 
@@ -206,8 +207,31 @@ test("timeout warning detaches without cancelling execution", async t => {
   assert.equal(await readFile(join(e.directory, "stdout"), "utf8"), "done\n");
 });
 
-test("runtime wait policy is 90 seconds and early warning does not cancel waiting job", async t => {
-  assert.equal(DEFAULT_WAIT_SECONDS, 90);
+test("inherited deadline detaches a running process before hard cancellation", async t => {
+  const manager = await fixture(t);
+  const cancellation = new AbortController();
+  const response = await withDeadline(Date.now() + DEADLINE_MARGIN_MS + 100, () =>
+    runForeground(manager, options("setTimeout(()=>console.log('done'),700)"), 60, cancellation.signal));
+  const e = manager.list()[0];
+  assert.match(response.content[0].text, new RegExp(e.info.executionId));
+  assert.equal(e.info.background, true);
+  cancellation.abort();
+  await e.done;
+  assert.equal(e.info.status, "completed");
+});
+
+test("inherited deadline bounds waitExecution without cancelling the job", async t => {
+  const manager = await fixture(t);
+  const e = await manager.start(options("setTimeout(()=>{},5000)"));
+  await e.ready; e.detach();
+  const response = await withDeadline(Date.now() + DEADLINE_MARGIN_MS, () =>
+    handleRuntimeManagement("waitExecution", {executionId:e.info.executionId}, undefined, manager));
+  assert.equal(JSON.parse(response.content[0].text).status, "running");
+  e.cancel(); await e.done;
+});
+
+test("runtime wait policy is 60 seconds and early warning does not cancel waiting job", async t => {
+  assert.equal(DEFAULT_WAIT_SECONDS, 60);
   assert.equal(MAX_WAIT_SECONDS, 90);
   const manager = await fixture(t);
   const e = await manager.start(options("setTimeout(()=>console.log('done'),5000)"));

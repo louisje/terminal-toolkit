@@ -6,6 +6,7 @@ export interface RequestContext {
   organizationId?: string;
   subjectId?: string;
   conversationId?: string;
+  localDeadlineAt?: number;
   responseDeadline?: { timeoutMs: number; deadlineAt: number; receivedAt: number; upstreamDeadline?: string };
 }
 
@@ -32,7 +33,14 @@ export function createRequestContext(meta: unknown): RequestContext {
     if (typeof hint.remainingMs === "number" && Number.isSafeInteger(hint.remainingMs) && hint.remainingMs >= 0 && hint.remainingMs <= 86400000 &&
         typeof hint.timeoutMs === "number" && Number.isSafeInteger(hint.timeoutMs) && hint.timeoutMs >= 0) {
       const receivedAt = Date.now();
-      responseDeadline = { timeoutMs: hint.timeoutMs, receivedAt, deadlineAt: receivedAt + hint.remainingMs,
+      // Tunnel Client and the MCP process share the host clock. A valid absolute
+      // hint may shorten the relative budget to account for transport delay.
+      // Ignore implausible clock skew rather than extending the relative budget.
+      const absolute = typeof hint.deadline === "string" ? Date.parse(hint.deadline) : NaN;
+      const relative = receivedAt + Math.min(hint.remainingMs, hint.timeoutMs);
+      const deadlineAt = Number.isFinite(absolute) && absolute >= receivedAt - hint.timeoutMs - 60_000
+        ? Math.min(relative, absolute) : relative;
+      responseDeadline = { timeoutMs: hint.timeoutMs, receivedAt, deadlineAt,
         ...(typeof hint.deadline === "string" ? { upstreamDeadline: hint.deadline } : {}) };
     }
   }

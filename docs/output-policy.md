@@ -10,4 +10,4 @@
 
 ## read() metadata
 
-讀取結果另附 `[read-metadata]` JSON（size 為 bytes、totalLines 為完整檔案行數），即使內容超限抑制仍保留。offset 可為非零負整數，自 EOF 倒數，超出總行數時從第一行開始；沿用 LF 分割語意（尾端 LF 產生空行）。timeout 預設 30 秒、最大 90 秒，0 停用工具逾時；逾時回傳已取得內容及 timedOut/incomplete，未知 metadata 為 null，不轉背景。為取得總行數需掃描完整快照，負數 offset 再掃描選取範圍；Codemode 以文字附加 metadata，仍不支援 result://。
+讀取結果另附 `[read-metadata]` JSON（size 為 bytes、totalLines 為完整檔案行數），即使內容超限抑制仍保留。offset 可為非零負整數，自 EOF 倒數，超出總行數時從第一行開始；沿用 LF 分割語意（尾端 LF 產生空行）。timeout 預設 30 秒、最大 90 秒，0 僅停用工具自身逾時，仍受父期限及安全預留約束；逾時回傳已取得內容及 timedOut/incomplete，未知 metadata 為 null，不轉背景。為取得總行數需掃描完整快照，負數 offset 再掃描選取範圍；Codemode 以文字附加 metadata，仍不支援 result://。

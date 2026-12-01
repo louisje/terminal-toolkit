@@ -277,11 +277,11 @@ Long-running work alone does not require PTY: background executions provide insp
 
 ### Runtime Execution Manager
 
-`shell` and `python` share a server-owned execution registry. Their optional `timeout` specifies foreground wait in seconds (default 90, maximum 90). Zero starts in background immediately after successful spawn; expiry also detaches rather than killing the process. A background response contains an execution ID and guidance, not partial output.
+`shell` and `python` share a server-owned execution registry. Their optional `timeout` specifies foreground wait in seconds (default 60, maximum 90). Zero starts in background immediately after successful spawn; expiry also detaches rather than killing the process. A background response contains an execution ID and guidance, not partial output.
 
 - `listExecutions`: list retained background executions.
 - `getExecution`: inspect status, metadata and output paths.
-- `waitExecution`: wait up to 90 seconds without cancelling on expiry.
+- `waitExecution`: wait 60 seconds by default (maximum 90 seconds) without cancelling on expiry.
 - `cancelExecution`: terminate the process tree.
 - `removeExecution`: remove a finished execution and its output.
 

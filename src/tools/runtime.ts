@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ExecutionManager } from "../runtime/manager.js";
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS, type RuntimeResult } from "../runtime/foreground.js";
+import { effectiveToolTimeout } from "../runtime/deadline.js";
 import { timeoutWarningScope } from "../runtime/timeoutWarning.js";
 import type { ToolDefinition } from "./definitions.js";
 import { executionPaths } from "../runtime/virtual.js";
@@ -37,9 +38,10 @@ export async function handleRuntimeManagement(name: string, args: unknown, signa
       const warning = timeoutWarningScope.getStore();
       let onWarning: (() => void) | undefined;
       try {
-        if (timeout !== 0 && e.info.finishedAt === undefined) await Promise.race([
+        const waitMs = effectiveToolTimeout(name, Math.min(timeout ?? DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1000);
+        if (waitMs > 0 && e.info.finishedAt === undefined) await Promise.race([
           e.done,
-          new Promise<void>(resolve => { timer = setTimeout(resolve, Math.min(timeout ?? DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1000); }),
+          new Promise<void>(resolve => { timer = setTimeout(resolve, waitMs); }),
           new Promise<void>(resolve => {
             onWarning = () => resolve();
             warning?.addEventListener("abort", onWarning, { once: true });

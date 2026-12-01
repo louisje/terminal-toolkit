@@ -4,6 +4,10 @@
 
 ## Planned
 
+### Deadline propagation（已啟動）
+
+- [ ] 部署後驗證實際上游期限、60 秒預設等待對請求堵塞的影響，以及系統時鐘變動；共用期限接線、Runtime／Filesystem 動態等待及四種 MCP 模式的自動化驗證已完成。契約見 [Deadline propagation](docs/deadline-propagation-design.md)，進度見 NOTE。
+
 ### Conversation working memory
 
 - [ ] 正式環境驗證 standard MCP / Codemode 對話隔離、重新連線與對話分支；目前實作進度見 NOTE，契約見 [working memory](docs/working-memory.md)。
@@ -62,7 +66,6 @@
 
 ### MCP Response Deadline
 
-- [ ] 研究依上游 deadline 動態調整本地等待與 watchdog，保留回覆時間裕度。
 - [ ] 補強各工具協作式取消、寫入原子性及重試冪等性；保護 Primary Session。
 - [ ] 研究工具執行成功與回覆交付成功的獨立觀測及統計。
 - [ ] 在 Client 支援情況改變時重驗 MCP cancellation 端對端行為。

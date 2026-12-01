@@ -1,9 +1,10 @@
+import { effectiveToolTimeout, requireMutationBudget } from "./deadline.js";
 import { timeoutWarningScope } from "./timeoutWarning.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExecutionManager, ExecutionOptions } from "./manager.js";
 
-export const DEFAULT_WAIT_SECONDS = 90;
+export const DEFAULT_WAIT_SECONDS = 60;
 export const MAX_WAIT_SECONDS = 90;
 const LEGACY_BUFFER_LIMIT = 10 * 1024 * 1024;
 export type RuntimeResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -11,6 +12,7 @@ const result = (text: string, isError = false): RuntimeResult => ({ content: [{ 
 
 export async function runForeground(manager: ExecutionManager, options: ExecutionOptions, timeout = DEFAULT_WAIT_SECONDS, signal?: AbortSignal): Promise<RuntimeResult> {
   if (!Number.isFinite(timeout) || timeout < 0) throw new Error("timeout must be a finite non-negative number");
+  requireMutationBudget(options.tool);
   const execution = await manager.start(options, signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const warning = timeoutWarningScope.getStore();
@@ -19,14 +21,15 @@ export async function runForeground(manager: ExecutionManager, options: Executio
   try {
     await execution.ready;
     signal?.throwIfAborted();
-    const completed = timeout === 0 ? false : await Promise.race([
+    const waitMs = effectiveToolTimeout(options.tool, Math.min(timeout, MAX_WAIT_SECONDS) * 1000);
+    const completed = waitMs === 0 ? false : await Promise.race([
       execution.done.then(() => true),
       new Promise<boolean>(resolve => {
         onWarning = () => resolve(false);
         warning?.addEventListener("abort", onWarning, { once: true });
         if (warning?.aborted) onWarning();
       }),
-      new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), Math.min(timeout, MAX_WAIT_SECONDS) * 1000); }),
+      new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), waitMs); }),
       new Promise<never>((_, reject) => {
         onAbort = () => reject(new Error("Command aborted"));
         signal?.addEventListener("abort", onAbort, { once: true });

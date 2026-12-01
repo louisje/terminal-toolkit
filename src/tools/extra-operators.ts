@@ -1,3 +1,4 @@
+import { effectiveToolTimeout } from "../runtime/deadline.js";
 import { matchesGlob } from "node:path";
 import { filesystemProvider } from "./vfs.js";
 import { setImmediate as yieldLoop } from "node:timers/promises";
@@ -30,7 +31,7 @@ class GrepOutput {
   }
 }
 const timeoutSchema = z.number().min(0).max(90).optional();
-const timeoutProperty = { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables tool timeout. Timeout returns incomplete partial results." };
+const timeoutProperty = { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables the local timeout only; inherited deadlines still apply. Timeout returns incomplete partial results." };
 const lsSchema = z.object({ timeout: timeoutSchema, path: z.string().optional(), limit: z.number().int().positive().optional() });
 const findSchema = z.object({ timeout: timeoutSchema, pattern: z.string(), path: z.string().optional(), limit: z.number().int().positive().optional() });
 const grepSchema = z.object({ timeout: timeoutSchema, pattern: z.string(), path: z.string().optional(), glob: z.string().optional(), ignoreCase: z.boolean().optional(), literal: z.boolean().optional(), context: z.number().int().nonnegative().optional(), limit: z.number().int().positive().optional() });
@@ -46,8 +47,14 @@ export async function handleExtraOperatorTool(name: string, args: unknown, paren
   let timedOut = false;
   const abort = () => controller.abort(parent?.reason);
   parent?.addEventListener("abort", abort, { once: true });
-  const timer = timeout > 0 ? setTimeout(() => { timedOut = true; controller.abort(); }, timeout * 1000) : undefined;
+  const waitMs = effectiveToolTimeout(name, timeout === 0 ? Infinity : timeout * 1000);
+  const timer = waitMs > 0 && Number.isFinite(waitMs) ? setTimeout(() => { timedOut = true; controller.abort(); }, waitMs) : undefined;
   try {
+    if (waitMs === 0) {
+      // Validate arguments even when no search can be started.
+      ({ list: lsSchema, grep: grepSchema, find: findSchema } as const)[name as "list" | "grep" | "find"].parse(args);
+      return output("No results collected before timeout\n[search-status timedOut=true incomplete=true; search stopped before completion]");
+    }
     const result = await search(name, args, controller.signal);
     if (parent?.aborted) throw new Error("Tool call aborted");
     if (timedOut) {
