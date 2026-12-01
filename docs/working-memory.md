@@ -4,13 +4,13 @@
 
 ## Interface and isolation
 
-Use read/write/edit on the exact file path, list/find on `memory://`, and grep on the file or root. Read uses the normal range, metadata, timeout and output policy. Write replaces the whole file; edit uses the existing exact replacement contract. Missing files are created by write. An empty write clears content.
+Use read/write/edit on any valid `memory://` file, list/find on its directories, and grep on files or directories. See [VFS design](vfs-design.md). Read uses the normal range, metadata, timeout and output policy. Write replaces the whole file; edit uses the existing exact replacement contract. Missing files are created by write. An empty write clears content.
 
 The store lives in the process executing core operators (the Socket Server in socket mode). Requests are scoped by the provider, organization, subject and conversation fingerprints in RequestContext; missing conversation identity fails closed. No identifier is accepted from tool arguments. Socket clients forward RequestContext; their fingerprint key must remain stable for continuity across client restarts (configure TERMINAL_TOOLKIT_IDENTITY_KEY if needed). The store is not an authorization boundary against clients with unrestricted shell access or trusted socket access.
 
 ## Lifecycle
 
-Initial defaults: one file per conversation, 16 KiB UTF-8 per file, 256 conversations, 24 hours idle expiration (lazy pruning). New entries are rejected at capacity rather than evicting active work. Server restart clears all entries. No disk persistence. The limits are implementation defaults, not protocol requirements.
+Defaults: 128 files and 256 KiB UTF-8 content per conversation, 16 KiB per file, 256 conversations, 24 hours idle expiration (lazy pruning). Directories are explicit (up to 256); write creates parents, mkdir creates empty directories, moveFile and removeFile manage entries, statFile inspects metadata. New entries are rejected at capacity rather than evicting active work. Server restart clears all entries. No disk persistence. The limits are implementation defaults, not protocol requirements.
 
 Do not store secrets: tool arguments and responses may appear in MCP trace logs. Conversation identity is derived from OpenAI metadata; historical logs show stable distinct identifiers for concurrent conversations and across days, but branch/reconnect behavior still requires live verification.
 

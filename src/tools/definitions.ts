@@ -31,7 +31,7 @@ import { extraOperatorToolDefinitions } from "./extra-operators.js";
 export const namespaceRegistry = {
   "tools/core": {
     defaultEnabled: true,
-    toolNames: ["read", "write", "edit", "list", "grep", "find"],
+    toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"],
   },
   "tools/runtime": { defaultEnabled: true, toolNames: ["shell", "python", ...runtimeManagementNames] },
   "tools/pty": {
@@ -120,6 +120,10 @@ const TOOL_SUMMARIES: Record<string, string> = {
   notify: "Send an operating-system notification.",
   systemInfo: "Summarize host environment and Primary Session state.",
   getToolStat: "Inspect global or current-conversation tool usage statistics.",
+  mkdir: "Create a directory.",
+  removeFile: "Remove a file or directory subject to provider restrictions.",
+  moveFile: "Move or rename an entry without overwriting.",
+  statFile: "Inspect filesystem entry metadata.",
   read: "Read a text file.",
   write: "Write a text file.",
   edit: "Edit a file by exact string replacement.",
@@ -150,9 +154,9 @@ export function getMcpToolDefinitions(piExtraOperators = true): ToolDefinition[]
 }
 
 // MCP safety hints for each tool.
-const READ_ONLY_TOOLS = new Set(["read", "list", "grep", "find", "getContent", "getBufferInfo", "takeScreenshot", "listSessions", "getClipboard", "sleep", "systemInfo", "getToolStat", "listExecutions", "getExecution", "waitExecution"]);
-const DESTRUCTIVE_TOOLS = new Set(["write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
-const IDEMPOTENT_TOOLS = new Set([...READ_ONLY_TOOLS, "resize", "setClipboard"]);
+const READ_ONLY_TOOLS = new Set(["statFile", "read", "list", "grep", "find", "getContent", "getBufferInfo", "takeScreenshot", "listSessions", "getClipboard", "sleep", "systemInfo", "getToolStat", "listExecutions", "getExecution", "waitExecution"]);
+const DESTRUCTIVE_TOOLS = new Set(["removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
+const IDEMPOTENT_TOOLS = new Set([...READ_ONLY_TOOLS, "mkdir", "resize", "setClipboard"]);
 const OPEN_WORLD_TOOLS = new Set(["shell", "python", "type", "sendKey"]);
 
 export function getToolDefinitions(piExtraOperators = true): ToolDefinition[] {

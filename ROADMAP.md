@@ -18,12 +18,10 @@
 
 - [ ] 在 Windows（含 MSYS2）實機驗證 `list()`、`grep()`、`find()` 的 timeout、部分結果、AbortSignal、rg/fd 子程序終止與資源回收、路徑及輸出相容性；補齊目前 POSIX 專用子程序測試在 Windows 的對應測試。
 
-### VFS 共用抽象與測試
+### VFS 後續驗收與擴充
 
-- [ ] 建立共用 Virtual File System（VFS）抽象層，統一虛擬路徑解析、檔案與目錄存取及權限判斷；保留既有 `builtin://skills/...` 路徑相容性，並支援未來其他虛擬檔案來源。
-- [ ] 確保 `read()`、`list()`、`grep()`、`find()` 可操作虛擬檔案／目錄：讀取、列目錄、搜尋內容及路徑；搜尋結果使用虛擬路徑，不應直接暴露背後實體路徑。
-- [ ] 預留 `write()`、`edit()` 的 VFS 寫入／編輯介面及來源權限模型；目前內建 Skills 維持唯讀，未來僅對明確允許寫入的虛擬來源開放修改。
-- [ ] 補齊跨工具測試：虛擬路徑、目錄與檔案、搜尋、路徑穿越防護、唯讀限制及實體檔案操作相容性。
+- [ ] 正式環境驗收多檔 memory workspace、其他虛擬 Provider 與跨對話隔離；自動化驗證見 NOTE，契約見 [VFS 設計](docs/vfs-design.md)。
+- [ ] 實機驗證實體 removeFile/moveFile（Linux、Windows/MSYS2、Termux）；評估是否需要實體目錄移動、跨檔案系統及遞迴刪除，目前刻意不支援。
 
 ### Runtime 跨平台驗證
 

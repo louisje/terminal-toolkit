@@ -1,16 +1,11 @@
 import { StringDecoder } from "node:string_decoder";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { resolve, join } from "node:path";
 import { setImmediate as yieldLoop } from "node:timers/promises";
-import { resolveBuiltinSkillPath } from "../skills.js";
-import { isExecutionPath, resolveExecutionPath, executionPaths } from "../runtime/virtual.js";
-import { isResultPath, readResult } from "./resultStore.js";
-import { isMemoryPath, readMemory } from "./memoryStore.js";
+import { filesystemProvider } from "./vfs.js";
 import { MAX_TEXT_BLOCK_BYTES } from "./outputLimit.js";
 
 type Args = { path: string; offset?: number; limit?: number; timeout?: number };
-const cwd = process.cwd();
 
 export async function readRange(args: Args, parent?: AbortSignal) {
   const controller = new AbortController();
@@ -27,18 +22,9 @@ export async function readRange(args: Args, parent?: AbortSignal) {
   const offset = args.offset ?? 1;
   try {
     let path = args.path;
-    if (isMemoryPath(path)) memory = Buffer.from(readMemory(path));
-    else if (isResultPath(path)) memory = Buffer.from(readResult(path));
-    else if (isExecutionPath(path)) {
-      const { execution, file } = resolveExecutionPath(path);
-      if (!file) throw new Error("Expected execution file");
-      if (file === "info.json") memory = Buffer.from(JSON.stringify({ ...execution.info, paths: executionPaths(execution.info.executionId) }, null, 2));
-      else {
-        size = file === "stdout" ? execution.info.stdoutSize : execution.info.stderrSize;
-        path = join(execution.directory, file);
-        if (!size) memory = Buffer.alloc(0);
-      }
-    } else path = path.startsWith("builtin://") ? await resolveBuiltinSkillPath(path) : resolve(cwd, path);
+    const source = await filesystemProvider(path).read(path);
+    if ("buffer" in source) memory = source.buffer;
+    else { path = source.path; size = source.size ?? null; }
     if (memory) size = memory.length;
     else {
       handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);

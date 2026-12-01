@@ -1,9 +1,20 @@
 /** Process-local, bounded, read-only virtual tool results. */
 import { randomUUID } from "node:crypto";
+import { requestContextStorage } from "../requestContext.js";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const TTL_MS = 60 * 60 * 1000;
-type Entry = { text: string; bytes: number; expiresAt: number };
+type Entry = { text: string; bytes: number; expiresAt: number; owner?: string };
+function owner(): string | undefined {
+  const c = requestContextStorage.getStore();
+  return c?.conversationId ? JSON.stringify([c.provider, c.organizationId, c.subjectId, c.conversationId]) : undefined;
+}
+export function listResultPaths(): string[] {
+  const key = owner();
+  if (!key) throw new Error("result:// root discovery requires a conversation identity");
+  prune();
+  return [...entries].filter(([, entry]) => entry.owner === key).map(([id]) => id).sort();
+}
 const entries = new Map<string, Entry>();
 let totalBytes = 0;
 
@@ -25,7 +36,7 @@ export function storeResult(text: string): string | undefined {
     remove(oldest);
   }
   const id = randomUUID();
-  entries.set(id, { text, bytes, expiresAt: Date.now() + TTL_MS });
+  entries.set(id, { text, bytes, expiresAt: Date.now() + TTL_MS, owner: owner() });
   totalBytes += bytes;
   return `result://${id}`;
 }

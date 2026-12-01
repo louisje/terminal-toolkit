@@ -1,16 +1,11 @@
-import { spawn } from "node:child_process";
-import { opendir } from "node:fs/promises";
-import { resolve, relative, matchesGlob } from "node:path";
-import { isExecutionPath, searchExecutionPaths, executionLines } from "../runtime/virtual.js";
+import { matchesGlob } from "node:path";
+import { filesystemProvider } from "./vfs.js";
 import { setImmediate as yieldLoop } from "node:timers/promises";
 import { z } from "zod";
 import type { ToolDefinition } from "./definitions.js";
-import { isMemoryPath, listMemory, readMemory } from "./memoryStore.js";
-import { isResultPath, readResult } from "./resultStore.js";
 
-const cwd = process.cwd();
+
 const output = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
-const hint = (name: string) => new Error((name === "fd" ? "fd/fdfind" : name) + " not found on PATH. Install manually: macOS: brew install " + (name === "rg" ? "ripgrep" : "fd") + "; Ubuntu/Debian: sudo apt install " + (name === "rg" ? "ripgrep" : "fd-find") + "; Termux: pkg install " + (name === "rg" ? "ripgrep" : "fd"));
 const capped = (value: string) => Buffer.byteLength(value) > 51200 ? Buffer.from(value).subarray(0, 51200).toString("utf8") + "\n[50KB limit reached]" : value;
 const GREP_LIMIT = 51200;
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -34,65 +29,15 @@ class GrepOutput {
     return (this.lines.join("\n") || "No matches found") + (this.truncated ? "\n[50KB limit reached; results truncated]" : "");
   }
 }
-// Consume complete records only; stop the child and wait for close on every exit.
-async function run(binary: string, args: string[], signal: AbortSignal, consume: (line: string) => boolean, allowNoMatch = false): Promise<void> {
-  if (signal.aborted) return;
-  return new Promise((done, fail) => {
-    const child = spawn(binary, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let pending = "", stderr = "", stopped = false, failure: unknown;
-    const stop = () => { if (!stopped) { stopped = true; child.kill("SIGKILL"); } };
-    signal.addEventListener("abort", stop, { once: true });
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (data: string) => {
-      if (stopped) return;
-      try {
-        pending += data;
-        let end: number;
-        while ((end = pending.indexOf("\n")) >= 0) {
-          const line = pending.slice(0, end).replace(/\r$/, "");
-          pending = pending.slice(end + 1);
-          if (!consume(line)) { stop(); return; }
-        }
-        if (Buffer.byteLength(pending) > 8 * 1024 * 1024) throw new Error("Search record exceeded 8MB processing limit");
-      } catch (error) { failure = error; stop(); }
-    });
-    child.stderr.on("data", (data: Buffer) => { if (stderr.length < 8192) stderr += data.toString(); });
-    child.on("error", error => { failure = error; });
-    child.on("close", code => {
-      signal.removeEventListener("abort", stop);
-      if (failure) { fail(failure); return; }
-      if (stopped || signal.aborted) { done(); return; }
-      if (code !== 0 && !(allowNoMatch && code === 1)) { fail(new Error(stderr.trim() || binary + " exited with code " + code)); return; }
-      try { if (pending) consume(pending); done(); } catch (error) { fail(error); }
-    });
-    if (signal.aborted) stop();
-  });
-}
-async function runSearch(names: string[], args: string[], signal: AbortSignal, consume: (line: string) => boolean, allowNoMatch = false) {
-  for (const name of names) {
-    try { await run(name, args, signal, consume, allowNoMatch); return; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-  }
-  throw hint(names[0]);
-}
-function* resultLines(text: string): Generator<string> {
-  let start = 0;
-  for (;;) {
-    const end = text.indexOf("\n", start);
-    if (end < 0) { yield text.slice(start); return; }
-    yield text.slice(start, end);
-    start = end + 1;
-  }
-}
 const timeoutSchema = z.number().min(0).max(90).optional();
 const timeoutProperty = { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables tool timeout. Timeout returns incomplete partial results." };
 const lsSchema = z.object({ timeout: timeoutSchema, path: z.string().optional(), limit: z.number().int().positive().optional() });
 const findSchema = z.object({ timeout: timeoutSchema, pattern: z.string(), path: z.string().optional(), limit: z.number().int().positive().optional() });
 const grepSchema = z.object({ timeout: timeoutSchema, pattern: z.string(), path: z.string().optional(), glob: z.string().optional(), ignoreCase: z.boolean().optional(), literal: z.boolean().optional(), context: z.number().int().nonnegative().optional(), limit: z.number().int().positive().optional() });
 export const extraOperatorToolDefinitions: ToolDefinition[] = [
-  { name: "list", description: "List directory entries alphabetically, including dotfiles, with / for directories (default 500 entries). Supports execution:// and memory:// directories.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, path: { type: "string" }, limit: { type: "integer", minimum: 1 } } } },
-  { name: "grep", description: "Search text with rg, respecting .gitignore; also supports result://, execution:// and memory://scratchpad.md virtual files. Output is capped at 50 KiB. Requires system ripgrep for local paths; never installs it.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, pattern: { type: "string" }, path: { type: "string" }, glob: { type: "string" }, ignoreCase: { type: "boolean" }, literal: { type: "boolean" }, context: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1 } }, required: ["pattern"] } },
-  { name: "find", description: "Find files by glob using fd or fdfind, respecting .gitignore; supports execution:// and memory:// virtual paths; never installs dependencies.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, pattern: { type: "string" }, path: { type: "string" }, limit: { type: "integer", minimum: 1 } }, required: ["pattern"] } },
+  { name: "list", description: "List directory entries alphabetically, including dotfiles, with / for directories (default 500 entries). Supports builtin://, execution://, result:// and memory:// directories.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, path: { type: "string" }, limit: { type: "integer", minimum: 1 } } } },
+  { name: "grep", description: "Search text with rg, respecting .gitignore; also supports builtin://, result://, execution:// and memory:// virtual files and directories. Output is capped at 50 KiB. Requires system ripgrep for local paths; never installs it.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, pattern: { type: "string" }, path: { type: "string" }, glob: { type: "string" }, ignoreCase: { type: "boolean" }, literal: { type: "boolean" }, context: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1 } }, required: ["pattern"] } },
+  { name: "find", description: "Find files by glob using fd or fdfind, respecting .gitignore; supports builtin://, result://, execution:// and memory:// virtual paths; never installs dependencies.", inputSchema: { type: "object", properties: { timeout: timeoutProperty, pattern: { type: "string" }, path: { type: "string" }, limit: { type: "integer", minimum: 1 } }, required: ["pattern"] } },
 ];
 export async function handleExtraOperatorTool(name: string, args: unknown, parent?: AbortSignal) {
   if (parent?.aborted) throw new Error("Tool call aborted");
@@ -121,66 +66,42 @@ export async function handleExtraOperatorTool(name: string, args: unknown, paren
 async function search(name: string, args: unknown, signal: AbortSignal) {
   if (name === "list") {
     const params = lsSchema.parse(args);
-    if (params.path && isMemoryPath(params.path)) return output(listMemory(params.path).join("\n"));
-    if (params.path && isExecutionPath(params.path)) {
-      const entries: string[] = [];
-      for await (const entry of searchExecutionPaths(params.path, "*", signal, true)) entries.push(entry);
-      const limit = params.limit ?? 500;
-      return output(capped(entries.sort().slice(0, limit).join("\n") + (entries.length > limit ? "\n[" + limit + " entries limit reached]" : "")));
-    }
-    const dir = resolve(cwd, params.path || ".");
-    const limit = params.limit ?? 500;
+    const path = params.path || ".";
+    const provider = filesystemProvider(path);
+    if (!provider.list) throw new Error("Provider does not support directory listing");
     const entries: string[] = [];
-    const directory = await opendir(dir);
-    for await (const entry of directory) {
-      if (signal.aborted) break;
-      entries.push(entry.name + (entry.isDirectory() ? "/" : ""));
-    }
+    for await (const entry of provider.list(path, signal)) entries.push(entry);
+    const limit = params.limit ?? 500;
     entries.sort((a, b) => { const x = a.replace(/\/$/, ""), y = b.replace(/\/$/, ""); return x < y ? -1 : x > y ? 1 : 0; });
     return output(capped(entries.slice(0, limit).join("\n") + (entries.length > limit ? "\n[" + limit + " entries limit reached]" : "")));
   }
   if (name === "find") {
     const params = findSchema.parse(args);
-    if (params.path && isMemoryPath(params.path)) {
-      const entries = listMemory(params.path).filter(path => matchesGlob(path, params.pattern));
-      return output(entries.map(path => "memory://" + path).join("\n") || "No files found matching pattern");
-    }
-    if (params.path && isExecutionPath(params.path)) {
-      const collected = new GrepOutput();
-      const limit = params.limit ?? 1000;
-      let count = 0;
-      for await (const entry of searchExecutionPaths(params.path, params.pattern, signal)) {
-        count++;
-        if (!collected.add(entry) || count >= limit) break;
-      }
-      return output(count ? collected.text() + (count >= limit ? "\n[entries limit reached]" : "") : "No files found matching pattern");
-    }
-    const target = resolve(cwd, params.path || ".");
-    const commandArgs = ["--glob", "--color=never", "--hidden", "--max-results", String(params.limit ?? 1000)];
-    let pattern = params.pattern;
-    if (pattern.includes("/")) {
-      commandArgs.push("--full-path");
-      if (!pattern.startsWith("/") && !pattern.startsWith("**/")) pattern = "**/" + pattern;
-    }
-    commandArgs.push("--", pattern, target);
+    const path = params.path || ".";
+    const provider = filesystemProvider(path);
     const collected = new GrepOutput();
+    const limit = params.limit ?? 1000;
     let count = 0;
-    await runSearch(["fd", "fdfind"], commandArgs, signal, line => {
-      count++;
-      return collected.add(line.startsWith(target) ? relative(target, line) : line);
-    });
-    return output(count ? collected.text() + (count >= (params.limit ?? 1000) ? "\n[entries limit reached]" : "") : "No files found matching pattern");
+    const consume = (entry: string) => { count++; return collected.add(entry) && count < limit; };
+    if (provider.nativeFind) await provider.nativeFind(path, params.pattern, limit, signal, consume);
+    else if (provider.find) {
+      for await (const entry of provider.find(path, params.pattern, signal)) if (!consume(entry)) break;
+    } else throw new Error("Provider does not support find");
+    return output(count ? collected.text() + (count >= limit ? "\n[entries limit reached]" : "") : "No files found matching pattern");
   }
   if (name === "grep") {
     const params = grepSchema.parse(args);
-    if (params.path && (isExecutionPath(params.path) || isResultPath(params.path) || isMemoryPath(params.path))) {
-      const paths = isExecutionPath(params.path) ? searchExecutionPaths(params.path, "*", signal) : params.path === "memory://" ? listMemory(params.path).map(path => "memory://" + path) : [params.path];
+    const path = params.path || ".";
+    const provider = filesystemProvider(path);
+    if (!provider.nativeGrep) {
+      if (!provider.lines) throw new Error("Provider does not support grep");
+      const paths = provider.files ? provider.files(path, signal) : [path];
       const regex = new RegExp(params.literal ? escapeRegex(params.pattern) : params.pattern, params.ignoreCase ? "i" : "");
       const collected = new GrepOutput();
       let remaining = params.limit ?? 100;
       for await (const path of paths) {
         if (signal.aborted) break;
-        if ((isExecutionPath(path) || isMemoryPath(path)) && params.glob && !matchesGlob(path.split("/").at(-1)!, params.glob)) continue;
+        if (params.glob && !matchesGlob(path.split("/").at(-1)!, params.glob) && !matchesGlob(path.split("://")[1], params.glob)) continue;
         const context = params.context ?? 0;
         const previous: { index: number; line: string; bytes: number }[] = [];
         let index = 0, last = 0, after = 0, previousBytes = 0;
@@ -189,7 +110,7 @@ async function search(name: string, args: unknown, signal: AbortSignal) {
           last = i;
           return collected.add(path + (match ? ":" : "-") + i + ":" + line);
         };
-        const source = isExecutionPath(path) ? executionLines(path, undefined, signal) : resultLines(isMemoryPath(path) ? readMemory(path) : readResult(path));
+        const source = provider.lines(path, signal);
         for await (const line of source) {
           if (index > 0 && index % 128 === 0) await yieldLoop();
           if (signal.aborted) return output(collected.text());
@@ -213,29 +134,16 @@ async function search(name: string, args: unknown, signal: AbortSignal) {
       }
       return output(collected.text() + (!remaining ? "\n[" + (params.limit ?? 100) + " matches limit reached]" : ""));
     }
-    const commandArgs = ["--json", "--line-buffered", "--color=never", "--hidden"];
-    if (params.ignoreCase) commandArgs.push("--ignore-case");
-    if (params.literal) commandArgs.push("--fixed-strings");
-    if (params.context !== undefined) commandArgs.push("--context", String(params.context));
-    if (params.glob) commandArgs.push("--glob", params.glob);
-    commandArgs.push("--", params.pattern, resolve(cwd, params.path || "."));
     const limit = params.limit ?? 100;
     const collected = new GrepOutput();
     let matches = 0;
-    await runSearch(["rg"], commandArgs, signal, line => {
-      if (!line) return true;
-      const event = JSON.parse(line) as { type: string; data?: { path?: { text?: string }; line_number?: number; lines?: { text?: string } } };
-      if (event.type !== "match" && event.type !== "context") return true;
-      if (event.type === "match") {
+    await provider.nativeGrep(path, params, signal, (file, line, content, match) => {
+      if (match) {
         if (matches >= limit) return false;
         matches++;
       }
-      const file = event.data?.path?.text ?? "";
-      const relativePath = relative(resolve(cwd, params.path || "."), file) || file;
-      const lineNumber = event.data?.line_number ?? 0;
-      const content = (event.data?.lines?.text ?? "").replace(/\r?\n$/, "");
-      return collected.add(relativePath + (event.type === "match" ? ":" : "-") + lineNumber + ":" + content);
-    }, true);
+      return collected.add(file + (match ? ":" : "-") + line + ":" + content);
+    });
     if (matches === 0) return output("No matches found");
     return output(collected.text() + (matches >= limit ? "\n[" + limit + " matches limit reached]" : ""));
   }

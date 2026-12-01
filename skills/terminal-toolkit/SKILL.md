@@ -72,7 +72,7 @@ Use PTY when interaction, TTY features, persistent shell state, or direct human-
 
 ## Core Operators
 
-Four core operators are enabled by default:
+Core file operators and runtime operators are enabled by default:
 
 - `read`: read text files directly; `offset` is a 1-indexed line number.
 - `write`: overwrite a text file and create missing parent directories.
@@ -84,7 +84,11 @@ Four core operators are enabled by default:
   stdout/stderr directly when completed within its foreground wait; timeout=0 or wait expiry returns an executionId for background management. It does not inherit PTY cwd,
   exports, aliases, or other state changed during the terminal session.
 
-Prefer these operators for routine file work and one-shot non-interactive commands. Do not use the
+Prefer these operators for routine file work and one-shot non-interactive commands.
+
+### Virtual filesystem
+
+Core read/list/grep/find/statFile accept physical paths and `memory://`, `execution://`, `result://`, `builtin://` where supported. `memory://` is writable and conversation-scoped; other virtual providers are read-only. Discover workspace entries with list/find and use write/edit for files, mkdir for empty directories, moveFile for no-overwrite rename, and removeFile for deletion (recursive deletion is explicit and memory-only). Physical mkdir/statFile are supported; physical removeFile supports files, symlinks and empty directories, and moveFile supports regular files on the same filesystem without overwriting. Prefer host trash for recoverable physical deletion. Inspect both paths after a failed physical move. Virtual paths are not shell/Python paths. Result discovery is conversation-scoped and result:// is unavailable in Codemode. Memory is temporary and cleared by owner-server restart. Do not use the
 PTY `type` → `getContent` loop merely to emulate what an operator can do directly.
 
 ## Session terminology for AI agents

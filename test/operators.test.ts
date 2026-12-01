@@ -17,7 +17,7 @@ async function finishBackground(response: Awaited<ReturnType<typeof handleOperat
 
 test("tool definitions expose all operators by default", () => {
   const definitions = getToolDefinitions();
-  assert.equal(definitions.length, 30);
+  assert.equal(definitions.length, 34);
   assert.deepEqual(definitions, getToolDefinitions(true));
   for (const name of ["read", "write", "edit", "python", "shell", "list", "grep", "find"]) {
     assert.ok(definitions.some(tool => tool.name === name), `${name} should be enabled by default`);

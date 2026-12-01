@@ -87,6 +87,10 @@ async function dispatchToolUntracked(manager: TerminalManager, name: string, arg
     case "cancelExecution":
     case "removeExecution":
       return await handleRuntimeManagement(name, args, signal);
+    case "mkdir":
+    case "removeFile":
+    case "moveFile":
+    case "statFile":
     case "read":
     case "write":
     case "edit":

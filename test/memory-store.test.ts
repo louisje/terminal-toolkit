@@ -17,7 +17,7 @@ test("scratchpad isolates concurrent conversations and supports core operations"
     assert.equal((await handleExtraOperatorTool("find", {path:"memory://", pattern:"*.md"})).content[0].text, path);
     assert.match((await handleExtraOperatorTool("grep", {path:"memory://", pattern:id})).content[0].text, /scratchpad.md:1:/);
     await assert.rejects(handleOperatorTool("write", {path, content:"中".repeat(6000)}), /16 KiB/);
-    await assert.rejects(handleOperatorTool("write", {path:"memory://../scratchpad.md", content:"bad"}), /Only/);
+    await assert.rejects(handleOperatorTool("write", {path:"memory://../scratchpad.md", content:"bad"}), /Invalid/);
     assert.equal((await handleOperatorTool("read", {path})).content[0].text, id + "\ndone");
   })));
   await assert.rejects(handleOperatorTool("read", {path}), /identity/);

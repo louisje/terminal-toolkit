@@ -43,6 +43,19 @@ test("working memory across direct/socket MCP and Codemode", {skip:process.platf
         const global=await stat(a,"global");
         assert.equal(global.tools.find(t=>t.name==="read").calls,5);
         assert.match((await call("getToolStat",{scope:"conversation"})).content[0].text,/identity/);
+        const nested = "memory://plans/todo.txt";
+        assert.notEqual((await call("write",{path:nested,content:"(A) test task"},a)).isError,true);
+        assert.match((await call("list",{path:"memory://"},a)).content[0].text,/plans\//);
+        assert.match((await call("find",{path:"memory://",pattern:"*.txt"},a)).content[0].text,/plans\/todo.txt/);
+        assert.match((await call("grep",{path:"memory://plans",pattern:"task"},a)).content[0].text,/todo.txt:1:/);
+        assert.notEqual((await call("edit",{path:nested,edits:[{oldText:"test task",newText:"done"}]},a)).isError,true);
+        assert.match((await call("read",{path:nested},a)).content[0].text,/done/);
+        assert.match((await call("read",{path:nested},b)).content[0].text,/not found/);
+        assert.notEqual((await call("mkdir",{path:"memory://empty"},a)).isError,true);
+        assert.match((await call("statFile",{path:"memory://empty"},a)).content[0].text,/directory/);
+        assert.notEqual((await call("moveFile",{path:nested,destination:"memory://empty/todo.txt"},a)).isError,true);
+        assert.match((await call("read",{path:"memory://empty/todo.txt"},a)).content[0].text,/done/);
+        assert.notEqual((await call("removeFile",{path:"memory://empty",recursive:true},a)).isError,true);
       } finally {await client.close();}
     }
   } finally {if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}

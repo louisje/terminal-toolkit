@@ -416,6 +416,10 @@ async function handleToolRequest(
       case "removeExecution":
         result = await handleRuntimeManagement(method, params, signal);
         break;
+      case "mkdir":
+      case "removeFile":
+      case "moveFile":
+      case "statFile":
       case "read":
       case "write":
       case "edit":
