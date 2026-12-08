@@ -1,3 +1,5 @@
+import { discoverRuntimes } from "../src/runtime/registry.ts";
+const pythonRuntime = discoverRuntimes().info.runtimes.find(p => /[\\/]python(?:\.exe)?$/i.test(p));
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,9 +19,9 @@ async function finishBackground(response: Awaited<ReturnType<typeof handleOperat
 
 test("tool definitions expose all operators by default", () => {
   const definitions = getToolDefinitions();
-  assert.equal(definitions.length, 36);
+  assert.equal(definitions.length, 35);
   assert.deepEqual(definitions, getToolDefinitions(true));
-  for (const name of ["read", "write", "edit", "python", "shell", "list", "grep", "find"]) {
+  for (const name of ["read", "write", "edit", "execute", "list", "grep", "find"]) {
     assert.ok(definitions.some(tool => tool.name === name), `${name} should be enabled by default`);
   }
 });
@@ -62,25 +64,25 @@ test("read, write, and edit implement the basic operator semantics", async () =>
 });
 
 test("python runs source via stdin and reports failures", async () => {
-  const ok = await handleOperatorTool("python", { code: "print(sum(range(100)))" });
+  const ok = await handleOperatorTool("execute", { runtime: pythonRuntime, code: "print(sum(range(100)))" });
   assert.equal(ok.content[0]?.text.trim(), "4950");
-  const failed = await handleOperatorTool("python", { code: "raise ValueError('test failure')" });
+  const failed = await handleOperatorTool("execute", { runtime: pythonRuntime, code: "raise ValueError('test failure')" });
   assert.equal(failed.isError, true);
   assert.match(failed.content[0]?.text ?? "", /ValueError: test failure/);
-  const timedOut = await handleOperatorTool("python", { code: "import time; time.sleep(2)", timeout: 0.05 });
+  const timedOut = await handleOperatorTool("execute", { runtime: pythonRuntime, code: "import time; time.sleep(2)", timeout: 0.05 });
   await finishBackground(timedOut);
 });
 
 test("shell returns output, exit failures, and background execution", async () => {
-  const ok = await handleOperatorTool("shell", { command: "printf operator-ok" });
+  const ok = await handleOperatorTool("execute", { code: "printf operator-ok" });
   assert.equal(ok.content[0]?.text, "operator-ok");
 
-  const failed = await handleOperatorTool("shell", { command: "printf failed >&2; exit 7" });
+  const failed = await handleOperatorTool("execute", { code: "printf failed >&2; exit 7" });
   assert.equal(failed.isError, true);
   assert.match(failed.content[0]?.text ?? "", /failed/);
   assert.match(failed.content[0]?.text ?? "", /code 7/);
 
-  const timedOut = await handleOperatorTool("shell", { command: "sleep 1", timeout: 0.05 });
+  const timedOut = await handleOperatorTool("execute", { code: "sleep 1", timeout: 0.05 });
   await finishBackground(timedOut);
 });
 
@@ -91,7 +93,7 @@ test("shell honors an explicitly configured shell", async (t) => {
   const shell = join(dir, "configured-shell");
   try {
     await writeFile(shell, "#!/bin/sh\nprintf 'configured-shell\\n' >&2\nexec /bin/sh \"$@\"\n", { mode: 0o755 });
-    const response = await handleOperatorTool("shell", { command: "printf shell-ok" }, shell);
+    const response = await handleOperatorTool("execute", { code: "printf shell-ok" }, discoverRuntimes(process.env, process.platform, shell));
     assert.equal(response.content[0]?.text, "shell-okconfigured-shell\n");
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -106,7 +108,7 @@ test("shell uses the environment-selected shell by default", async (t) => {
   try {
     await writeFile(shell, "#!/bin/sh\nprintf 'env-shell\\n' >&2\nexec /bin/sh \"$@\"\n", { mode: 0o755 });
     process.env.TERMINAL_TOOLKIT_SHELL = shell;
-    const response = await handleOperatorTool("shell", { command: "printf env-ok" });
+    const response = await handleOperatorTool("execute", { code: "printf env-ok" });
     assert.equal(response.content[0]?.text, "env-okenv-shell\n");
   } finally {
     if (previous === undefined) delete process.env.TERMINAL_TOOLKIT_SHELL;

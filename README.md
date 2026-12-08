@@ -257,19 +257,19 @@ Multi-Session Options:
 
 ### Core Operators
 
-Terminal Toolkit exposes Core Operators (`read`, `write`, `edit`, `list`, `grep`, `find`) and Runtime Operators alongside PTY and miscellaneous tools (30 tools by default). File operators work relative to the process startup directory; `write` creates parent
+Terminal Toolkit exposes Core Operators (`read`, `write`, `edit`, `list`, `grep`, `find`) and Runtime Operators alongside PTY and miscellaneous tools (35 tools by default). File operators work relative to the process startup directory; `write` creates parent
 directories, and `edit` requires exact unique non-overlapping replacements from the original file.
-`shell` runs one independent, stateless subprocess using Terminal Toolkit's configured shell (`--shell`, then `TERMINAL_TOOLKIT_SHELL`, then the platform-native shell/default) in that same startup directory,
+`execute` runs one independent, stateless subprocess using the server's default runtime or an explicitly allowed absolute executable path in that same startup directory,
 returns stdout/stderr when it finishes within the foreground wait window. Prefer these
 operators for routine file operations and short one-shot non-interactive commands; use the PTY tools
-for interactive/TTY behavior, persistent shell state, or user-visible terminal activity. For long-running non-interactive work, use background `shell` or `python` execution and inspect its output through the execution registry. Core Operators are always available in direct MCP, headless MCP, and socket/client mode.
+for interactive/TTY behavior, persistent shell state, or user-visible terminal activity. For long-running non-interactive work, use `execute`, let long work detach naturally, and inspect its output through the execution registry. Core Operators are always available in direct MCP, headless MCP, and socket/client mode.
 
 **Which execution mode should I use?**
 
 | Task | Preferred tool |
 | --- | --- |
-| Fast checks, `git status`, short unit tests | `shell` |
-| Long non-interactive builds, integration tests, full test suites | `shell(timeout=0)` / `python(timeout=0)` plus execution tools |
+| Fast checks, `git status`, short unit tests | `execute` |
+| Long non-interactive builds, integration tests, full test suites | `execute` plus execution tools (normally omit timeout) |
 | SSH, sudo prompts, TUI, persistent environment or live output | PTY |
 | Direct text-file reads, writes, and exact replacements | `read`, `write`, `edit` |
 
@@ -277,7 +277,7 @@ Long-running work alone does not require PTY: background executions provide insp
 
 ### Runtime Execution Manager
 
-`shell` and `python` share a server-owned execution registry. Their optional `timeout` specifies foreground wait in seconds (default 60, maximum 90). Zero starts in background immediately after successful spawn; expiry also detaches rather than killing the process. A background response contains an execution ID and guidance, not partial output.
+`execute` uses a server-owned execution registry. Its optional `timeout` specifies foreground wait in seconds (default 60, maximum 90). Zero starts in background immediately after successful spawn; expiry also detaches rather than killing the process. A background response contains an execution ID and guidance, not partial output.
 
 - `listExecutions`: list retained background executions.
 - `getExecution`: inspect status, metadata and output paths.
@@ -851,9 +851,9 @@ Codemode accepts an optional `timeoutMs` (integer 1–60000, default 60000) to b
 Example `codemode` input:
 
 ```json
-{ "code": "text(await tools.shell({command: 'git status --short'}))" }
+{ "code": "text(await tools.execute({code: 'git status --short'}))" }
 ```
 
 The Claude Code plugin bootstrap does not automatically download optional resvg at startup; set `TERMINAL_TOOLKIT_INSTALL_OPTIONAL_RESVG=1` when launching it to request installation for PNG screenshot support. The required native `node-pty` remains auto-installed if unavailable.
 
-The flag works with both headless servers and socket-connected MCP clients. Core Operators, including list, grep, and find, are always enabled; `--extra-core-operators` is a deprecated no-op. Node.js >= 22.19.0 is required for all modes. Existing non-codemode operation remains the default. The bundled distribution includes `dist/codemode-worker.js` and `dist/quickjs.wasm`; both must be shipped alongside `dist/index.js`. JavaScript isolation does **not** sandbox the capabilities of injected tools (e.g. `shell`).
+The flag works with both headless servers and socket-connected MCP clients. Core Operators, including list, grep, and find, are always enabled; `--extra-core-operators` is a deprecated no-op. Node.js >= 22.19.0 is required for all modes. Existing non-codemode operation remains the default. The bundled distribution includes `dist/codemode-worker.js` and `dist/quickjs.wasm`; both must be shipped alongside `dist/index.js`. JavaScript isolation does **not** sandbox the capabilities of injected tools (e.g. `execute`).

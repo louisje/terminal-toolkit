@@ -17,8 +17,8 @@ For complex or long-running work, optionally read `builtin://skills/scratchpad/S
 
 ## Default rule
 
-Discover `read`, `write`, and `edit` under `tools/core` before choosing `shell`. Use these for direct text-file
-operations and `shell` for one-shot, non-interactive commands. These avoid
+Discover `read`, `write`, and `edit` under `tools/core` before choosing `execute`. Use these for direct text-file
+operations and `execute` for one-shot, non-interactive commands. These avoid
 unnecessary PTY interaction and return their result directly.
 
 Use the PTY/session tools when the user's real shell matters. The five reasons below
@@ -31,7 +31,7 @@ Core Operators are always available in both standard MCP and Codemode.
 
 terminal-toolkit's PTY tools drive the same session the user has been working in — their
 current directory, exported environment variables, shell aliases, and tmux state
-all persist across calls. The Pi `shell` operator is a fresh, stateless subprocess using Terminal Toolkit's configured shell every time, as are typical agent-provided Bash tools. If the user just `cd`'d or `export`'d something in their own
+all persist across calls. The `execute` operator is a fresh, stateless subprocess using the default runtime or an explicitly allowed executable, as are typical agent-provided Bash tools. If the user just `cd`'d or `export`'d something in their own
 terminal and expects the next command to pick that up, switch to terminal-toolkit even
 if nothing is technically broken — staying consistent with the user's actual working
 state is itself the reason.
@@ -66,7 +66,7 @@ because Bash cannot be used.
 
 ## Long-running compilation, builds, and tests
 
-For non-interactive work, prefer `shell({command})` or `python({code})` without specifying timeout, even for long-running work. Do not shorten the foreground wait merely because execution may take a long time. Use `timeout: 0` only when explicitly requested or immediate concurrency is necessary. If execution automatically detaches and returns an `executionId`, use `waitExecution` when subsequent work depends on completion; otherwise proceed with independent work. Use `getExecution` for status or `read({path: "execution://<id>/stdout"})` (or `stderr`) for output; avoid frequent polling. `waitExecution` timing out does not cancel the job. Use `cancelExecution` to terminate its process tree and `removeExecution` to clean up finished records. The default foreground wait is 60 seconds (maximum 90); expiry detaches instead of killing the process. Detached jobs survive MCP client disconnects, but not normal owner-server shutdown; no restart recovery exists in v1.
+For non-interactive work, prefer `execute({code})` without specifying timeout, even for long-running work. Do not shorten the foreground wait merely because execution may take a long time. Use `timeout: 0` only when explicitly requested or immediate concurrency is necessary. If execution automatically detaches and returns an `executionId`, use `waitExecution` when subsequent work depends on completion; otherwise proceed with independent work. Use `getExecution` for status or `read({path: "execution://<id>/stdout"})` (or `stderr`) for output; avoid frequent polling. `waitExecution` timing out does not cancel the job. Use `cancelExecution` to terminate its process tree and `removeExecution` to clean up finished records. The default foreground wait is 60 seconds (maximum 90); expiry detaches instead of killing the process. Detached jobs survive MCP client disconnects, but not normal owner-server shutdown; no restart recovery exists in v1.
 
 Use PTY when interaction, TTY features, persistent shell state, or direct human-visible terminal output is needed, not merely because a build or test takes a long time. Inspect the Primary Session before using it; never interrupt occupied work.
 
@@ -79,7 +79,7 @@ Core file operators and runtime operators are enabled by default:
 - `edit`: exact, unique, non-overlapping string replacement against the original
   file. It is not an append/prepend primitive; include surrounding text when needed
   to anchor insertion at the beginning or end.
-- `shell`: run one independent, non-interactive subprocess using Terminal Toolkit's configured shell from
+- `execute`: run one independent, non-interactive subprocess using the default runtime (or an absolute path advertised by systemInfo) from
   terminal-toolkit's startup working directory. It waits for completion and returns
   stdout/stderr directly when completed within its foreground wait; timeout=0 or wait expiry returns an executionId for background management. It does not inherit PTY cwd,
   exports, aliases, or other state changed during the terminal session.
@@ -119,14 +119,14 @@ Default PTY/tool list: `type`, `sendKey`, `sleep`, `getContent`, `getBufferInfo`
 `takeScreenshot`, `startRecording`, `stopRecording`, `createSession`,
 `listSessions`, `destroySession`, `resize`, `getClipboard`, `setClipboard`,
 `notify` (OS-level desktop notification — useful to alert the user when a
-long-running command finishes while they're not watching). The Core Operators (`read`, `write`, `edit`, `shell`, `list`, `grep`, `find`) are available by default. Search operators accept timeout in seconds (default 30, maximum 90; 0 disables their own timeout, not the 100-second watchdog). A search-status footer with timedOut=true and incomplete=true means partial results, even when empty; narrow the search or retry with a longer timeout. Search timeouts never detach into background execution. `python` and the five execution-management tools are also available.
+long-running command finishes while they're not watching). The Core Operators (`read`, `write`, `edit`, `list`, `grep`, `find`) and Runtime Operator `execute` are available by default. Search operators accept timeout in seconds (default 30, maximum 90; 0 disables their own timeout, not the 100-second watchdog). A search-status footer with timedOut=true and incomplete=true means partial results, even when empty; narrow the search or retry with a longer timeout. Search timeouts never detach into background execution. The five execution-management tools are also available.
 
 ## Anti-patterns
 
 - Don't ask the user to paste a sudo/SSH password into chat — switch to
   terminal-toolkit so they type it themselves.
 - Don't drive the PTY for routine, invisible one-off commands where none of the five
-  reasons above apply — use the Core `shell` operator.
+  reasons above apply — use the Runtime `execute` operator.
 - Don't silently keep using Bash after the user has visibly changed their own shell
   state (cd, export, activating a venv) mid-session — that's the continuity case.
 
@@ -142,13 +142,13 @@ Example (`code` argument to `codemode`):
 ```javascript
 const all = await searchTools(); // all tools, with descriptions
 text(all);
-const matches = await searchTools("shell", { namespace: "tools/core", limit: 5 });
+const matches = await searchTools("execute", { namespace: "tools/runtime", limit: 5 });
 text(matches);
 text(await describeNamespace("tools/pty")); // instructions and tool descriptions
-const shell = await describeTool("shell"); // enabled by default
+const shell = await describeTool("execute"); // enabled by default
 text(shell?.inputSchema);
 // Core Operators are always available:
-// text(await tools.shell({ command: "git status --short" }));
+// text(await tools.execute({ code: "git status --short" }));
 ```
 
 `searchTools()` lists all currently available tools with names, namespaces, and

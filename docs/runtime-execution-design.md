@@ -2,9 +2,15 @@
 
 ## Contract
 
-shell() and python() share a server-owned execution registry and file-backed stdout/stderr. Timeout means foreground wait, not process lifetime: default 60 seconds, zero immediately backgrounds after successful spawn, positive values capped at 90 seconds, negative rejected. Foreground completion preserves existing output/error format. Background response is successful and contains only executionId and guidance to getExecution()/waitExecution(). No partial output. The independent 100-second watchdog applies at the MCP entrypoint.
+execute() replaces shell() and python() and uses a server-owned execution registry and file-backed stdout/stderr. Timeout means foreground wait, not process lifetime: default 60 seconds, zero immediately backgrounds after successful spawn, positive values capped at 90 seconds, negative rejected. Foreground completion preserves existing output/error format. Background response is successful and contains only executionId and guidance to getExecution()/waitExecution(). No partial output. The independent 100-second watchdog applies at the MCP entrypoint.
 
-Agent guidance: normally omit timeout for shell() and python(), regardless of expected duration. Let the runtime detach automatically. Reserve timeout=0 for explicit requests or necessary immediate concurrency. After detachment, prefer waitExecution() when further work depends on completion; otherwise proceed with independent work and avoid frequent polling.
+Agent guidance: normally omit timeout for execute(), regardless of expected duration. Let the runtime detach automatically. Reserve timeout=0 for explicit requests or necessary immediate concurrency. After detachment, prefer waitExecution() when further work depends on completion; otherwise proceed with independent work and avoid frequent polling.
+
+## Runtime discovery and selection
+
+The execution host initializes a runtime registry once per server. It discovers the first executable bash and python in PATH, plus the explicit TERMINAL_TOOLKIT_SHELL (or CLI shell override when unset). On Windows it also discovers cmd.exe and one PowerShell (pwsh.exe preferred, unless an explicit PowerShell executable is configured). The explicit shell is the default; otherwise POSIX/MSYS2 prefer Bash, native Windows prefers PowerShell, then CMD, then Bash. Python is never an automatic default. An invalid explicit shell leaves the default unset. MSYS2 accepts both Windows and POSIX PATH forms and converts POSIX paths with cygpath when necessary. Termux uses its inherited PATH. Only exact advertised absolute paths are accepted, not arbitrary interpreter arguments. The allowlist is not a sandbox.
+
+MCP initialization exposes the execution host runtime list and default in serverInfo, including its standard description field for SDKs that discard extra properties. systemInfo().runtime exposes the same registry and is authoritative after socket reconnection. If the socket is unavailable at initialization, metadata is omitted and clients can query systemInfo later. Python retains unbuffered stdin source delivery, CMD uses the native shell invocation, and other shells receive their launcher arguments internally.
 
 ## Architecture
 

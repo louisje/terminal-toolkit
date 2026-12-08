@@ -1,3 +1,4 @@
+import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import os from "node:os";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -48,6 +49,7 @@ export function getSystemInfo(manager: TerminalManager) {
       pathStyle: platform === "win32" && !isMsys ? "windows" : "posix",
     },
     runtime: {
+      ...initializeRuntimeRegistry(manager, manager.getExplicitShell()).info,
       node: process.version,
       bun: typeof process.versions.bun === "string" ? process.versions.bun : null,
       shell: { name: basename(shellPath), path: shellPath },

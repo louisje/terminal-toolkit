@@ -17,7 +17,7 @@ test("warning acknowledges only matching opted-in active requests", { timeout: 5
     await new Promise(resolve => setImmediate(resolve));
   };
   try {
-    const pending = withWarning(42,"shell",async () => {
+    const pending = withWarning(42,"execute",async () => {
       const signal = timeoutWarningScope.getStore()!;
       await new Promise<void>(resolve => signal.addEventListener("abort",()=>resolve(),{once:true}));
     });

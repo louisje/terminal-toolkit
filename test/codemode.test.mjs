@@ -13,10 +13,10 @@ test('codemode exposes only one tool and invokes opted-in operators', { timeout:
   const client = await connect(['--codemode']);
   try {
     assert.deepEqual((await client.listTools()).tools.map(t => t.name), ['codemode']);
-    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text(await tools.shell({command:"printf codemode-ok"}))' } });
+    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text(await tools.execute({code:"printf codemode-ok"}))' } });
     assert.equal(result.isError, false);
     assert.equal(result.content[0].text, 'codemode-ok');
-    const names = await client.callTool({ name: 'codemode', arguments: { code: 'text(ALL_TOOLS.map(x=>x.name).includes("shell"))' } });
+    const names = await client.callTool({ name: 'codemode', arguments: { code: 'text(ALL_TOOLS.map(x=>x.name).includes("execute"))' } });
     assert.equal(names.content[0].text, 'true');
     const failure = await client.callTool({ name: 'codemode', arguments: { code: 'throw new Error("intentional")' } });
     assert.equal(failure.isError, true);
@@ -48,7 +48,7 @@ test('codemode suppresses text output exceeding 16 KiB', { timeout: 20000 }, asy
 test('codemode exposes core operators by default', { timeout: 20000 }, async () => {
   const client = await connect(['--codemode']);
   try {
-    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text(ALL_TOOLS.some(x=>x.name==="shell"))' } });
+    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text(ALL_TOOLS.some(x=>x.name==="execute"))' } });
     assert.equal(result.content[0].text, 'true');
   } finally { await client.close(); }
 });
@@ -68,7 +68,7 @@ test('codemode works through a real socket-connected MCP client', { timeout: 250
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--socket', socketPath, '--codemode'], stderr: 'pipe' }));
     assert.deepEqual((await client.listTools()).tools.map(x => x.name), ['codemode']);
-    const value = await client.callTool({ name: 'codemode', arguments: { code: 'text(await tools.shell({command:"printf socket-ok"}))' } });
+    const value = await client.callTool({ name: 'codemode', arguments: { code: 'text(await tools.execute({code:"printf socket-ok"}))' } });
     assert.equal(value.isError, false, JSON.stringify(value));
     assert.equal(value.content[0].text, 'socket-ok');
     const invoke = async code => {
@@ -76,7 +76,7 @@ test('codemode works through a real socket-connected MCP client', { timeout: 250
       assert.equal(r.isError,false,JSON.stringify(r));
       return r.content[0].text;
     };
-    const detached = await invoke('text(await tools.shell({command:"sleep 1; printf background-ok",timeout:0}))');
+    const detached = await invoke('text(await tools.execute({code:"sleep 1; printf background-ok",timeout:0}))');
     const executionId = detached.match(/executionId: ([\w-]+)/)[1];
     const args = JSON.stringify({executionId});
     await client.close();

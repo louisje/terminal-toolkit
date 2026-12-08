@@ -11,7 +11,7 @@ import { executionManager } from "../src/tools/runtime.ts";
 test("grep shares the 50 KiB output limit across all sources", async () => {
   const dir = await mkdtemp(join(tmpdir(), "terminal-grep-size-"));
   const content = ("needle " + "x".repeat(12000) + "\n").repeat(100);
-  const execution = await executionManager.start({tool:"shell",command:process.execPath,args:["-e","process.stdout.write(('needle '+'x'.repeat(12000)+'\\n').repeat(100))"],cwd:dir});
+  const execution = await executionManager.start({tool:"execute",command:process.execPath,args:["-e","process.stdout.write(('needle '+'x'.repeat(12000)+'\\n').repeat(100))"],cwd:dir});
   try {
     await execution.ready; execution.detach(); await execution.done;
     const file = join(dir,"sample.txt");
@@ -28,10 +28,10 @@ test("grep shares the 50 KiB output limit across all sources", async () => {
 });
 
 test("core operators are always enabled; extra operators are optional", () => {
-  for (const [extra, expected] of [[false, 33], [true, 36]] as const) {
+  for (const [extra, expected] of [[false, 32], [true, 35]] as const) {
     const names = getToolDefinitions(extra).map((tool) => tool.name);
     assert.equal(names.length, expected);
-    for (const name of ["read", "write", "edit", "shell"]) assert.ok(names.includes(name));
+    for (const name of ["read", "write", "edit", "execute"]) assert.ok(names.includes(name));
     for (const name of ["list", "grep", "find"]) assert.equal(names.includes(name), extra);
   }
 });

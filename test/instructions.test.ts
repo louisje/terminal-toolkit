@@ -17,18 +17,18 @@ test('standard MCP tools include namespace guidance; codemode discovery keeps su
   for (const name of ['sendKey', 'getContent', 'createSession']) {
     assert.doesNotMatch(standard.find(t => t.name === name)!.description, /Before using the Primary Session/);
   }
-  assert.match(standard.find(t => t.name === 'shell')!.description, /non-interactive/);
+  assert.match(standard.find(t => t.name === 'execute')!.description, /non-interactive/);
   assert.doesNotMatch(codemode.find(t => t.name === 'getContent')!.description, /Primary Session/);
   assert.ok(codemode.find(t => t.name === 'getContent')!.instruction);
 });
 
 test('standard descriptions avoid redundant namespace text and respect extra operator flags', () => {
   const tools = getMcpToolDefinitions(false);
-  assert.equal(tools.some(t => t.name === 'shell'), true);
+  assert.equal(tools.some(t => t.name === 'execute'), true);
   assert.equal(tools.some(t => t.name === 'grep'), false);
   const normal = getMcpToolDefinitions(true);
-  const shell = normal.find(t => t.name === 'shell')!.description;
-  assert.equal(shell.split("Prefer read/write/edit").length - 1, 0);
+  const shell = normal.find(t => t.name === 'execute')!.description;
+  assert.equal(shell.split("Prefer read/write/edit").length - 1, 1);
   assert.doesNotMatch(normal.find(t => t.name === 'notify')!.description, /Primary Session/);
   assert.doesNotMatch(normal.find(t => t.name === 'destroySession')!.description, /Before using the Primary Session/);
   assert.match(normal.find(t => t.name === 'createSession')!.description, /headless/);
@@ -37,9 +37,9 @@ test('standard descriptions avoid redundant namespace text and respect extra ope
 test('flat MCP descriptions independently guide tool selection and PTY safety', () => {
   const definitions = getMcpToolDefinitions(false);
   const description = (name: string) => definitions.find(t => t.name === name)!.description;
-  assert.match(description('shell'), /non-interactive/);
-  assert.match(description('shell'), /PTY when interaction/);
-  for (const name of ['shell', 'python']) {
+  assert.match(description('execute'), /non-interactive/);
+  assert.match(description('execute'), /PTY when interaction/);
+  for (const name of ['execute']) {
     for (const definitions of [getMcpToolDefinitions(), getCodemodeToolDefinitions()]) {
       const tool = definitions.find(t => t.name === name)!;
       const guidance = tool.instruction ?? tool.description;
@@ -76,7 +76,7 @@ test('codemode entry guides discovery and preserves standalone tool instructions
 
 test('core operators remain available with Extra Core disabled', () => {
   for (const definitions of [getMcpToolDefinitions(false), getCodemodeToolDefinitions(false)]) {
-    for (const name of ['read', 'write', 'edit', 'shell'])
+    for (const name of ['read', 'write', 'edit', 'execute'])
       assert.ok(definitions.some(tool => tool.name === name), name);
     for (const name of ['list', 'grep', 'find'])
       assert.ok(!definitions.some(tool => tool.name === name), name);

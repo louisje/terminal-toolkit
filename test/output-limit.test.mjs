@@ -4,7 +4,7 @@ import { limitCodemodeText, limitResponseForTool } from "../src/tools/outputLimi
 import { readResult } from "../src/tools/resultStore.ts";
 
 test("text blocks are limited independently by UTF-8 bytes", () => {
-  const emit = text => limitResponseForTool("shell", {content: [{type: "text", text}]}).content[0].text;
+  const emit = text => limitResponseForTool("execute", {content: [{type: "text", text}]}).content[0].text;
   assert.equal(emit("中".repeat(5461)), "中".repeat(5461));
   const saved = emit("中".repeat(5462));
   assert.match(saved, /result:\/\//);
@@ -15,7 +15,7 @@ test("text blocks are limited independently by UTF-8 bytes", () => {
     { type: "text", text: "still ok" },
     { type: "image", data: "x".repeat(20000), mimeType: "image/png" },
   ] };
-  const result = limitResponseForTool("shell", original);
+  const result = limitResponseForTool("execute", original);
   assert.equal(result.isError, false);
   assert.equal(result.content[0].text, "ok");
   assert.equal(readResult(result.content[1].text.match(/result:\/\/[^. ]+/)[0]), "x".repeat(16385));

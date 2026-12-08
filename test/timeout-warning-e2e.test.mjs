@@ -1,3 +1,5 @@
+import { discoverRuntimes } from "../src/runtime/registry.ts";
+const pythonRuntime = discoverRuntimes().info.runtimes.find(p => /[\\/]python(?:\.exe)?$/i.test(p));
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -26,7 +28,7 @@ for (const mode of ['headless','proxy']) {
     client.fallbackNotificationHandler=async msg=>{if(msg.method==='notifications/tunnel/response_timeout_ack') acks.push(msg.params.requestId);};
     try {
       await client.connect(transport);
-      for(const [name,args] of [['shell',{command:'sleep 5; echo done'}],['python',{code:'import time; time.sleep(5); print("done")'}]]){
+      for(const [name,args] of [['execute',{code:'sleep 5; echo done'}],['execute', { runtime: pythonRuntime, code:'import time; time.sleep(5); print("done")'}]]){
         const pending=client.callTool({name,arguments:{...args,timeout:30}});
         const id=requestId;
         await new Promise(r=>setTimeout(r,100));

@@ -20,9 +20,9 @@ test('MCP tools/list includes explicit safety annotations', { timeout: 20000 }, 
     const byName = Object.fromEntries(tools.map(t => [t.name, t.annotations]));
     for (const name of ['read', 'list', 'grep', 'find', 'getContent', 'getBufferInfo', 'takeScreenshot', 'listSessions', 'getClipboard', 'sleep'])
       assert.equal(byName[name].readOnlyHint, true, name);
-    for (const name of ['write', 'edit', 'shell', 'type', 'sendKey', 'setClipboard', 'notify', 'createSession', 'destroySession'])
+    for (const name of ['write', 'edit', 'execute', 'type', 'sendKey', 'setClipboard', 'notify', 'createSession', 'destroySession'])
       assert.equal(byName[name].readOnlyHint, false, name);
-    assert.equal(byName.shell.openWorldHint, true);
+    assert.equal(byName.execute.openWorldHint, true);
     assert.equal(byName.write.destructiveHint, true);
   });
 });
@@ -34,11 +34,11 @@ test('codemode is non-read-only and describe exposes nested annotations', { time
     assert.equal(tools[0].name, 'codemode');
     assert.equal(tools[0].annotations.readOnlyHint, false);
     assert.equal(tools[0].annotations.openWorldHint, true);
-    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text({read:await describe({namespace:"tools/core",name:"read"}),shell:await describe({namespace:"tools/runtime",name:"shell"})})' } });
+    const result = await client.callTool({ name: 'codemode', arguments: { code: 'text({read:await describe({namespace:"tools/core",name:"read"}),execute:await describe({namespace:"tools/runtime",name:"execute"})})' } });
     assert.equal(result.isError, false, JSON.stringify(result));
     const details = JSON.parse(result.content[0].text);
     assert.equal(details.read.annotations.readOnlyHint, true);
-    assert.equal(details.shell.annotations.readOnlyHint, false);
-    assert.equal(details.shell.annotations.openWorldHint, true);
+    assert.equal(details.execute.annotations.readOnlyHint, false);
+    assert.equal(details.execute.annotations.openWorldHint, true);
   });
 });

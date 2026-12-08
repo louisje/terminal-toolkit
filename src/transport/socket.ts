@@ -1,3 +1,4 @@
+import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "../tools/memoryLifecycle.js";
 import { supportsTimeoutWarning, timeoutWarningScope } from "../runtime/timeoutWarning.js";
 import * as fs from "fs";
@@ -155,6 +156,7 @@ export function createToolProxyServer(
   onClientConnected?: (params: ClientConnectedParams) => void,
     piExtraOperators = true
 ): NetServer {
+  initializeRuntimeRegistry(manager, manager.getExplicitShell?.());
   let clientCount = 0;
   let nextConnectionId = 0;
   type SocketConnection = BrokerConnection & { sessionId?: string };
@@ -313,7 +315,7 @@ export function createToolProxyServer(
               continue;
             }
             const controller = new AbortController();
-            if (process.env.TERMINAL_TOOLKIT_CANCEL_TRACE && (request.method === "shell" || request.method === "python")) {
+            if (process.env.TERMINAL_TOOLKIT_CANCEL_TRACE && request.method === "execute") {
               console.error(`[cancel-trace] ${new Date().toISOString()} socket start requestId=${request.id} method=${request.method}`);
               controller.signal.addEventListener("abort", () => console.error(`[cancel-trace] ${new Date().toISOString()} socket aborted requestId=${request.id}`), { once: true });
             }
@@ -428,9 +430,8 @@ async function handleToolRequest(
       case "read":
       case "write":
       case "edit":
-      case "shell":
-      case "python":
-                result = await handleOperatorTool(method, params, manager.getConfiguredShell(), signal);
+      case "execute":
+                result = await handleOperatorTool(method, params, initializeRuntimeRegistry(manager, manager.getExplicitShell?.()), signal);
         break;
       case "type":
         stats.recordToolCall("type");
@@ -505,6 +506,10 @@ async function handleToolRequest(
       case "notify":
         stats.recordToolCall("notify");
         result = await handleNotify(manager, params);
+        break;
+
+      case "serverInfo":
+        result = initializeRuntimeRegistry(manager, manager.getExplicitShell?.()).info;
         break;
 
       case "systemInfo":

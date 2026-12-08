@@ -12,12 +12,12 @@ test("watchdog preserves normal results and errors", async () => {
 test("watchdog returns even if tool ignores cancellation; other calls proceed", async () => {
   let signal!: AbortSignal;
   let finish!: (value: string) => void;
-  const pending = withToolWatchdog("shell", s => {
+  const pending = withToolWatchdog("execute", s => {
     signal = s;
     return new Promise<string>(resolve => { finish = resolve; });
   }, undefined, 20);
   assert.equal(await withToolWatchdog("read", () => "ok"), "ok");
-  await assert.rejects(pending, /Tool 'shell' exceeded the .* safety deadline. Cancellation requested/);
+  await assert.rejects(pending, /Tool 'execute' exceeded the .* safety deadline. Cancellation requested/);
   assert.equal(signal.aborted, true);
   finish("late result");
 });

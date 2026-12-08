@@ -9,7 +9,7 @@ const metadata = (info: import("../runtime/manager.js").ExecutionInfo) => ({ ...
 
 export const executionManager = new ExecutionManager();
 export const runtimeManagementNames = ["listExecutions", "getExecution", "waitExecution", "cancelExecution", "removeExecution"] as const;
-const id = { type: "string", description: "Execution ID returned by shell or python" };
+const id = { type: "string", description: "Execution ID returned by execute" };
 const statuses = ["starting", "running", "completed", "failed", "cancelling", "cancelled"] as const;
 export const runtimeManagementDefinitions: ToolDefinition[] = [
   { name: "listExecutions", description: "List retained background executions, optionally filtered by status.", inputSchema: { type: "object", properties: { status: { type: "string", enum: statuses } } } },

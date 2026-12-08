@@ -13,7 +13,7 @@ for (const mode of ["headless","owned-socket"]) {
     let pid;
     try {
       await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js",...(mode==="headless"?["--headless"]:["--socket",join(dir,"mcp.sock")])],stderr:"pipe"}));
-      const result = await client.callTool({name:"shell",arguments:{command:"exec sleep 120",timeout:0}});
+      const result = await client.callTool({name:"execute",arguments:{code:"exec sleep 120",timeout:0}});
       assert.notEqual(result.isError,true,JSON.stringify(result));
       const executionId = result.content[0].text.match(/executionId: ([\w-]+)/)[1];
       const info = JSON.parse((await client.callTool({name:"getExecution",arguments:{executionId}})).content[0].text);

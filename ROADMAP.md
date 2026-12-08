@@ -31,6 +31,8 @@
 
 ### Runtime 跨平台驗證
 
+- [ ] Unified execute()：部署後驗證 serverInfo、白名單及預設 runtime；macOS、Windows 原生、MSYS2（Windows npm／Pacman npm）、Termux 實機驗證 discovery 與啟動策略。Linux 自動化回歸與平台 fixture 已通過，詳見 NOTE。
+
 - [ ] Linux、Windows/MSYS2、Termux 實機程序樹終止、檔案權限及異常退出行為。
 
 ### Codemode 大型輸出

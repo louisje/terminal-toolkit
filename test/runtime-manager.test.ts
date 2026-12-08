@@ -19,7 +19,7 @@ async function fixture(t: import("node:test").TestContext, limit?: number) {
   });
   return manager;
 }
-const options = (code: string) => ({ tool: "shell" as const, command: process.execPath, args: ["-e", code], cwd: process.cwd() });
+const options = (code: string) => ({ tool: "execute" as const, command: process.execPath, args: ["-e", code], cwd: process.cwd() });
 
 test("stale instance cleanup preserves live and unknown owners", async t => {
   const root = await mkdtemp(join(tmpdir(), "tt-stale-"));

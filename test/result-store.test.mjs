@@ -9,7 +9,7 @@ const pathFrom = (message) => message.match(/result:\/\/[0-9a-f-]{36}/)?.[0];
 
 test("oversized entity can be read by line and searched through VFS", async () => {
   const text = Array.from({ length: 3000 }, (_, i) => i === 1234 ? "needle unique" : "line " + i).join("\n");
-  const response = limitResponseForTool("shell", { content: [{type:"text",text}, {type:"text",text:"small"}, {type:"image",data:"abc"}] });
+  const response = limitResponseForTool("execute", { content: [{type:"text",text}, {type:"text",text:"small"}, {type:"image",data:"abc"}] });
   const path = pathFrom(response.content[0].text);
   assert.ok(path);
   assert.equal(readResult(path), text);

@@ -1,3 +1,4 @@
+import { initializeRuntimeRegistry, runtimeDescription } from "./runtime/registry.js";
 import { exec } from "child_process";
 import { enableInitializeExperiment } from "./initializeExperiment.js";
 import { enableToolsListChangedExperiment } from "./toolsListChangedExperiment.js";
@@ -31,10 +32,13 @@ export interface ServerOptions {
 }
 
 export function createServerWithManager(manager: TerminalManager, piExtraOperators = true, codemode = false, skills = false): Server {
+  const runtimeInfo = initializeRuntimeRegistry(manager, manager.getExplicitShell()).info;
   const server = new Server(
     {
       name: "terminal-toolkit",
       version: VERSION,
+      description: runtimeDescription(runtimeInfo),
+      ...runtimeInfo,
     },
     {
       capabilities: {

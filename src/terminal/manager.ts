@@ -84,6 +84,10 @@ export class TerminalManager {
   }
 
 
+  getExplicitShell(): string | undefined {
+    return this.options.shell;
+  }
+
   getConfiguredShell(): string {
     return this.options.shell ?? getDefaultShell();
   }

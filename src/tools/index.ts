@@ -1,3 +1,4 @@
+import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "./memoryLifecycle.js";
 import { installTimeoutWarning } from "../runtime/timeoutWarning.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -98,9 +99,8 @@ async function dispatchToolUntracked(manager: TerminalManager, name: string, arg
     case "read":
     case "write":
     case "edit":
-    case "shell":
-    case "python":
-            return await handleOperatorTool(name, args, manager.getConfiguredShell(), signal);
+    case "execute":
+            return await handleOperatorTool(name, args, initializeRuntimeRegistry(manager, manager.getExplicitShell()), signal);
     case "type":
       return await handleType(manager, args);
 

@@ -5,7 +5,7 @@ import { executionManager } from "./runtime.js";
 import { writableProvider, filesystemProvider } from "./vfs.js";
 import { z } from "zod";
 import type { ToolDefinition } from "./definitions.js";
-import { getDefaultShell } from "../utils/platform.js";
+import { discoverRuntimes, type RuntimeRegistry } from "../runtime/registry.js";
 
 
 const operatorCwd = process.cwd();
@@ -17,8 +17,7 @@ type TextResult = { content: Array<{ type: "text"; text: string }>; isError?: bo
 const readSchema = z.object({ path: z.string(), offset: z.number().int().refine(n => n !== 0).optional(), limit: z.number().int().positive().optional(), timeout: z.number().min(0).max(90).optional() });
 const writeSchema = z.object({ path: z.string(), content: z.string() });
 const editSchema = z.object({ path: z.string(), edits: z.array(z.object({ oldText: z.string(), newText: z.string() })).min(1) });
-const shellSchema = z.object({ command: z.string(), timeout: z.number().finite().nonnegative().optional() });
-const pythonSchema = z.object({ code: z.string(), timeout: z.number().finite().nonnegative().optional() });
+const executeSchema = z.object({ code: z.string(), runtime: z.string().optional(), timeout: z.number().finite().nonnegative().optional() });
 
 const result = (value: string, isError = false): TextResult => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
 
@@ -30,12 +29,11 @@ export const operatorToolDefinitions: ToolDefinition[] = [
   { name: "read", description: "Read a text file or builtin://, result://, execution:// or conversation-scoped memory:// virtual file; prefer read over shell cat/head/tail for routine inspection. offset is a 1-indexed line number or negative from EOF (-1 is last line). Metadata reports size in bytes and totalLines. Content exceeding 16 KiB is suppressed; narrow offset/limit. Timeout returns incomplete results.", inputSchema: { type: "object", properties: { path: { type: "string" }, offset: { type: "integer", description: "Nonzero; negative counts from EOF" }, limit: { type: "integer", minimum: 1 }, timeout: { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables the local timeout only; inherited deadlines still apply" } }, required: ["path"] } },
   { name: "write", description: "Create or replace a complete text file (including conversation-scoped memory:// files) directly, creating parent directories and overwriting existing content. Prefer write over shell redirection or heredocs for whole-file writes.", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } },
   { name: "edit", description: "Modify an existing text file (including memory:// files) with exact unique non-overlapping string replacements. Prefer edit over shell sed -i or scripted replacements. Replacement-only: not an append/prepend primitive.", inputSchema: { type: "object", properties: { path: { type: "string" }, edits: { type: "array", items: { type: "object", properties: { oldText: { type: "string" }, newText: { type: "string" } }, required: ["oldText", "newText"] } } }, required: ["path", "edits"] } },
-  { name: "python", description: "Execute Python code directly in a fresh stateless python3 process, with source supplied through stdin (no shell heredoc). Uses the Terminal Toolkit startup working directory. Normally omit timeout and let execution continue automatically in the background if the foreground wait expires. Do not shorten the wait merely because a command may take a long time. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion; use getExecution for status. Prefer read/write/edit for routine file modifications.", inputSchema: { type: "object", properties: { code: { type: "string" }, timeout: { type: "number", minimum: 0, description: `Foreground wait in seconds (default ${DEFAULT_WAIT_SECONDS}, maximum ${MAX_WAIT_SECONDS}). Normally omit. Expiry automatically backgrounds execution; 0 is reserved for explicitly requested or necessary immediate background execution.` } }, required: ["code"] } },
-  { name: "shell", description: "Execute commands, not routine file reads or edits: prefer read/write/edit instead of shell cat, redirection, heredocs, or sed -i. Run a one-shot non-interactive command in a fresh stateless subprocess using the configured Terminal Toolkit shell in the terminal-toolkit startup working directory. Returns stdout/stderr after foreground completion. Normally omit timeout and let execution continue automatically in the background if the foreground wait expires. Do not shorten the wait merely because a command may take a long time. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion; use getExecution for status. Use PTY when interaction, persistent shell state, a real TTY, or direct human-visible progress is needed.", inputSchema: { type: "object", properties: { command: { type: "string" }, timeout: { type: "number", minimum: 0, description: `Foreground wait in seconds (default ${DEFAULT_WAIT_SECONDS}, maximum ${MAX_WAIT_SECONDS}). Normally omit. Expiry automatically backgrounds execution; 0 is reserved for explicitly requested or necessary immediate background execution.` } }, required: ["command"] } },
+  { name: "execute", description: "Run code in a fresh non-interactive subprocess. Omit runtime for the default shell; otherwise use an exact absolute executable path listed in serverInfo or systemInfo. Prefer read/write/edit for routine file operations. Normally omit timeout; let execution continue automatically in the background if the foreground wait expires. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion. Use PTY when interaction or persistent shell state is needed.", inputSchema: { type: "object", properties: { code: { type: "string" }, runtime: { type: "string", description: "Absolute executable path from the server runtime allowlist; omit for default" }, timeout: { type: "number", minimum: 0, description: `Foreground wait in seconds (default ${DEFAULT_WAIT_SECONDS}, maximum ${MAX_WAIT_SECONDS}). Normally omit; expiry automatically backgrounds execution.` } }, required: ["code"] } },
 ];
 
 
-export async function handleOperatorTool(name: string, args: unknown, shell = getDefaultShell(), signal?: AbortSignal): Promise<TextResult> {
+export async function handleOperatorTool(name: string, args: unknown, runtimeRegistry?: RuntimeRegistry, signal?: AbortSignal): Promise<TextResult> {
   if (signal?.aborted) throw new Error("Tool call aborted");
   if (["mkdir", "removeFile", "moveFile", "write", "edit"].includes(name)) requireMutationBudget(name);
   switch (name) {
@@ -99,13 +97,10 @@ export async function handleOperatorTool(name: string, args: unknown, shell = ge
       await provider.write!(parsed.path, updated, signal);
       return result(`Edited ${parsed.path}`);
     }
-    case "shell": {
-      const parsed = shellSchema.parse(args);
-      return runForeground(executionManager, { tool: "shell", command: parsed.command, shell, cwd: operatorCwd }, parsed.timeout, signal);
-    }
-    case "python": {
-      const parsed = pythonSchema.parse(args);
-      return runForeground(executionManager, { tool: "python", command: "python3", args: ["-u", "-"], input: parsed.code, cwd: operatorCwd }, parsed.timeout, signal);
+    case "execute": {
+      const parsed = executeSchema.parse(args);
+      const launch = (runtimeRegistry ?? discoverRuntimes()).launch(parsed.code, parsed.runtime);
+      return runForeground(executionManager, { tool: "execute", ...launch, cwd: operatorCwd }, parsed.timeout, signal);
     }
     default: throw new Error(`Unknown operator tool: ${name}`);
   }

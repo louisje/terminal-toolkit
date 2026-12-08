@@ -1,6 +1,6 @@
 # Tools Reference
 
-Terminal Toolkit exposes PTY tools, Core Operators (`read`, `write`, `edit`, `shell`, `list`, `grep`, `find`), `python`, and Runtime Execution Manager tools by default.
+Terminal Toolkit exposes PTY tools, Core Operators (`read`, `write`, `edit`, `list`, `grep`, `find`), `execute`, and Runtime Execution Manager tools by default.
 
 ## Overview
 
@@ -25,18 +25,19 @@ Primary Session (legacy: default session) is selected by omitting sessionId, nev
 
 The Primary Session may be directly visible to the human in interactive mode, but not in headless mode. Sessions created with `createSession()` are always headless PTYs. They support interactive terminal tools but do not display output or prompts directly to the user. Use a free user-visible Primary Session for direct human interaction, and extra headless sessions for isolated/parallel work and AI-observed builds.
 
-## shell (Core Operator; always enabled)
+## execute (Runtime Operator; always enabled)
 
-Runs one non-interactive command in a fresh subprocess using the configured Terminal Toolkit shell, **not necessarily Bash**. It uses the server startup working directory, not the current PTY directory. The call waits until the command finishes and does not retain environment variables, aliases, or cwd across invocations.
+Runs source code in a fresh non-interactive subprocess using the default runtime or an explicitly allowed executable. It uses the server startup working directory, not the current PTY directory. The call waits until the command finishes and does not retain environment variables, aliases, or cwd across invocations.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `command` | string | Yes | Command to run |
+| `code` | string | Yes | Source code to execute |
+| `runtime` | string | No | Exact absolute executable path from serverInfo or systemInfo; omit for default |
 | `timeout` | number | No | Foreground wait in seconds (default 60, maximum 90; normally omit; 0 backgrounds immediately only when needed) |
 
-Foreground completion returns stdout/stderr. A foreground wait expiry **detaches rather than terminates** the process and returns an `executionId`, without partial output. For non-interactive builds and tests, normally omit `timeout` regardless of expected duration. Use `timeout: 0` only when explicitly requested or immediate concurrency is necessary. After detachment, use `waitExecution` if subsequent work depends on completion; otherwise proceed with independent work. Avoid frequent polling; inspect `execution://<id>/stdout` or `stderr` with `read`, `grep`, `find`, or `list` as needed. Use `getExecution` for status, `waitExecution` to wait without cancelling, `cancelExecution` to terminate the process tree, and `removeExecution` for finished jobs. `python({code, timeout})` has the same background lifecycle. Use PTY when interaction, a real TTY, persistent shell state, or direct human-visible progress is needed. Background executions survive MCP client disconnects but not normal owner-server shutdown; v1 has no restart recovery.
+Foreground completion returns stdout/stderr. A foreground wait expiry **detaches rather than terminates** the process and returns an `executionId`, without partial output. For non-interactive builds and tests, normally omit `timeout` regardless of expected duration. Use `timeout: 0` only when explicitly requested or immediate concurrency is necessary. After detachment, use `waitExecution` if subsequent work depends on completion; otherwise proceed with independent work. Avoid frequent polling; inspect `execution://<id>/stdout` or `stderr` with `read`, `grep`, `find`, or `list` as needed. Use `getExecution` for status, `waitExecution` to wait without cancelling, `cancelExecution` to terminate the process tree, and `removeExecution` for finished jobs. Use PTY when interaction, a real TTY, persistent shell state, or direct human-visible progress is needed. Background executions survive MCP client disconnects but not normal owner-server shutdown; v1 has no restart recovery.
 
-In codemode, invoke `await tools.shell({command: "git status --short"})`. This operator is always available in both Codemode and standard MCP.
+In codemode, invoke `await tools.execute({code: "git status --short"})`. This operator is always available in both Codemode and standard MCP.
 
 ---
 

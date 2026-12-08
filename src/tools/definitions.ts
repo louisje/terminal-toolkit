@@ -34,7 +34,7 @@ export const namespaceRegistry = {
     defaultEnabled: true,
     toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"],
   },
-  "tools/runtime": { defaultEnabled: true, toolNames: ["shell", "python", ...runtimeManagementNames] },
+  "tools/runtime": { defaultEnabled: true, toolNames: ["execute", ...runtimeManagementNames] },
   "tools/memory": { defaultEnabled: true, toolNames: ["incarnate", "reincarnate"] },
   "tools/pty": {
     defaultEnabled: true,
@@ -129,8 +129,7 @@ const TOOL_SUMMARIES: Record<string, string> = {
   read: "Read a text file.",
   write: "Write a text file.",
   edit: "Edit a file by exact string replacement.",
-  python: "Run Python code in a fresh subprocess; normally omit timeout and let long work detach automatically.",
-  shell: "Run a one-shot non-interactive command; normally omit timeout and let long work detach automatically.",
+  execute: "Run a one-shot non-interactive command; normally omit timeout and let long work detach automatically.",
   list: "List directory entries.",
   grep: "Search file contents using ripgrep.",
   find: "Find files using fd or fdfind.",
@@ -157,9 +156,9 @@ export function getMcpToolDefinitions(piExtraOperators = true): ToolDefinition[]
 
 // MCP safety hints for each tool.
 const READ_ONLY_TOOLS = new Set(["statFile", "read", "list", "grep", "find", "getContent", "getBufferInfo", "takeScreenshot", "listSessions", "getClipboard", "sleep", "systemInfo", "getToolStat", "listExecutions", "getExecution", "waitExecution"]);
-const DESTRUCTIVE_TOOLS = new Set(["incarnate", "reincarnate", "removeFile", "moveFile", "write", "edit", "shell", "python", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
+const DESTRUCTIVE_TOOLS = new Set(["incarnate", "reincarnate", "removeFile", "moveFile", "write", "edit", "execute", "type", "sendKey", "destroySession", "cancelExecution", "removeExecution"]);
 const IDEMPOTENT_TOOLS = new Set([...READ_ONLY_TOOLS, "incarnate", "mkdir", "resize", "setClipboard"]);
-const OPEN_WORLD_TOOLS = new Set(["shell", "python", "type", "sendKey"]);
+const OPEN_WORLD_TOOLS = new Set(["execute", "type", "sendKey"]);
 
 export function getToolDefinitions(piExtraOperators = true): ToolDefinition[] {
   return [...toolDefinitions, ...operatorToolDefinitions, ...runtimeManagementDefinitions, ...memoryLifecycleDefinitions, ...(piExtraOperators ? extraOperatorToolDefinitions : [])].map(tool => ({

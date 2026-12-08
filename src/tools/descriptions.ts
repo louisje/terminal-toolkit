@@ -7,7 +7,7 @@ export const SESSION_ID_DESCRIPTION =
 
 export const TOOL_DESCRIPTIONS = {
   type: {
-    main: "Send input to a persistent interactive PTY shell, unlike shell() which runs a fresh non-interactive subprocess. Choose this for long-running builds/tests, interactive prompts, TUIs, live progress, or persistent shell state. Use autoSubmit=true to submit a command and read immediate viewport output; use getContent() to inspect later output. For manual input, type without autoSubmit and then sendKey('Enter'). IMPORTANT: In zsh, avoid '!' inside double quotes - use single quotes instead (e.g., echo 'Hello!' not echo \"Hello!\").",
+    main: "Send input to a persistent interactive PTY shell, unlike execute() which runs a fresh non-interactive subprocess. Choose this for long-running builds/tests, interactive prompts, TUIs, live progress, or persistent shell state. Use autoSubmit=true to submit a command and read immediate viewport output; use getContent() to inspect later output. For manual input, type without autoSubmit and then sendKey('Enter'). IMPORTANT: In zsh, avoid '!' inside double quotes - use single quotes instead (e.g., echo 'Hello!' not echo \"Hello!\").",
     text: "The text to type into the terminal",
     autoSubmit: "If true, automatically send Enter and return terminal content. Recommended for most commands.",
   },

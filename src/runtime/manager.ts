@@ -10,7 +10,7 @@ import { join } from "node:path";
 export type ExecutionStatus = "starting" | "running" | "completed" | "failed" | "cancelling" | "cancelled";
 export interface ExecutionInfo {
   executionId: string;
-  tool: "shell" | "python";
+  tool: "execute";
   status: ExecutionStatus;
   background: boolean;
   pid?: number;

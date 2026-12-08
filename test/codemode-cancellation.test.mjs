@@ -5,7 +5,7 @@ import { handleOperatorTool } from '../src/tools/operators.ts';
 // Aborting the host signal must cancel a running one-shot command.
 test('shell operator respects abort signal', { timeout: 12000 }, async () => {
   const controller = new AbortController();
-  const pending = handleOperatorTool('shell', { command: 'sleep 10' }, undefined, controller.signal);
+  const pending = handleOperatorTool('execute', { code: 'sleep 10' }, undefined, controller.signal);
   setTimeout(() => controller.abort(), 80);
   await assert.rejects(pending, /Command aborted/);
 });
@@ -49,7 +49,7 @@ test('shell abort kills background descendants, not only shell', {timeout:10000}
   const marker=join(dir,'orphan-marker');
   try {
     const controller=new AbortController();
-    const pending=handleOperatorTool('shell',{command:`(sleep 1; touch '${marker}') & wait`},undefined,controller.signal);
+    const pending=handleOperatorTool('execute',{code:`(sleep 1; touch '${marker}') & wait`},undefined,controller.signal);
     setTimeout(()=>controller.abort(),100);
     await assert.rejects(pending,/Command aborted/);
     await new Promise(resolve=>setTimeout(resolve,1200));

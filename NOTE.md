@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- Unified execute(): Runtime Registry、Socket Server/MCP serverInfo、systemInfo、標準工具及 Codemode 接線完成初版；build 成功，針對性回歸 31/31；新增 Runtime Discovery 與 direct/socket serverInfo 專項 8/8，完整回歸 232 項（230 通過、2 略過、0 失敗），lint 0 errors／26 warnings。Windows/MSYS2、Termux 策略 fixture 通過，實機未驗證；Linux 回歸以隔離 fdfind 補足依賴。待部署及實機驗收，正式服務尚未重啟。詳見 [Runtime design](docs/runtime-execution-design.md)。
+
 - Reincarnation：新增暫態記憶投胎／重生、一次性信令、上一代唯讀、同來源身分隔離及內建 Skill；建置成功，工具數量斷言已同步；針對性回歸 27/27，完整 npm test 224 項（222 通過、2 略過、0 失敗），lint 0 errors／26 warnings。四種 MCP 整合模式均驗證多次輪迴、唯讀及隔離；待提交、部署及實際 ChatGPT 跨對話驗收。契約見 [working memory](docs/working-memory.md)。
 
 - Deadline propagation：以 `af628dd` 為基線，Runtime 預設 60 秒／上限 90 秒及工具描述同步完成；新增共用期限 helper 與 RequestContext.localDeadlineAt，build 與針對性測試 21/21 通過。已接入 CodeMode、WatchDog 與 Runtime 動態等待；build 及回歸 30/30、含新增期限背景化及 waitExecution 測試 23/23 通過。Filesystem 動態等待已實作，timeout=0 仍遵守父期限，預算不足回傳空的部分結果。初次測試更新舊 WatchDog 行為斷言後，並行測試 19/20（既有實體搜尋子程序首筆結果時序失敗），單獨重跑 search-timeout 7/7 通過。跨 Socket／Headless × Standard／CodeMode 四種期限整合測試 4/4 通過；新增副作用預算防護及選用 DEADLINE_TRACE，build 與針對性回歸 31/31 通過。完整 npm test 222 項（220 通過、2 略過、0 失敗），既有 timeout warning 與取消測試通過；lint 0 errors／26 warnings。此階段實作與自動化驗收完成；後續新增獨立 5 秒通訊裕度（保留既有 10 秒工具收尾裕度），巢狀期限不重複扣除，build 與針對性測試 13/13 通過；完整回歸 223 項（221 通過、2 略過、0 失敗）。下一步部署後驗收實際上游期限、堵塞及時鐘變動，詳見 [設計](docs/deadline-propagation-design.md)。尚未部署。

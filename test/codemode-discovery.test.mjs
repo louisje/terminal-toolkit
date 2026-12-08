@@ -37,16 +37,16 @@ test('unified search and describe discover tools and skills without loading skil
 test('codemode discovery functions identify tools, schemas and namespace', {timeout:60000}, async () => {
   const found = await evaluate('text(await search({query:"type",limit:3,namespace:"tools/pty"}))');
   assert.ok(found.length <= 3 && found.length > 0);
-  const tool = await evaluate('text(await describe({namespace:"tools/runtime",name:"shell"}))', true);
-  assert.equal(tool.name, 'shell');
-  assert.ok(tool.inputSchema.required.includes('command'));
+  const tool = await evaluate('text(await describe({namespace:"tools/runtime",name:"execute"}))', true);
+  assert.equal(tool.name, 'execute');
+  assert.ok(tool.inputSchema.required.includes('code'));
   assert.equal(tool.namespace, 'tools/runtime');
   assert.equal(Object.hasOwn(tool, 'description'), false);
   assert.equal(found[0].namespace, 'tools/pty');
-  assert.equal((await evaluate('text(await describe({namespace:"tools/runtime",name:"shell"}))')).name, 'shell');
+  assert.equal((await evaluate('text(await describe({namespace:"tools/runtime",name:"execute"}))')).name, 'execute');
   const ns = await evaluate('text(await describe({namespace:"tools/pty"}))');
   assert.equal(ns.namespace, 'tools/pty');
-  assert.equal(ns.tools.some(t => t.name === 'shell'), false);
+  assert.equal(ns.tools.some(t => t.name === 'execute'), false);
   assert.match(ns.instruction, /First call getContent/);
   assert.ok(ns.tools.every(t => t.name && t.description));
   assert.deepEqual(await evaluate('text(await search({query:"anything",namespace:"another"}))'), []);
@@ -55,15 +55,15 @@ test('codemode discovery functions identify tools, schemas and namespace', {time
 
 test('discovery honors enabled operator sets and validates search options', {timeout:60000}, async () => {
   const none = await evaluate('text({names:(await search({namespace:"tools/*"})).map(t=>t.name), ns:await describe({namespace:"tools/pty"})})');
-  assert.equal(none.names.includes('shell'), true);
+  assert.equal(none.names.includes('execute'), true);
   assert.ok(none.ns.tools.every(t => none.names.includes(t.name)));
-  assert.equal((await evaluate('text(await search({query:"shell",namespace:"tools/*"}))')).some(t=>t.name==='shell'), true);
+  assert.equal((await evaluate('text(await search({query:"execute",namespace:"tools/*"}))')).some(t=>t.name==='execute'), true);
   const enabled = await evaluate('text({names:(await search({namespace:"tools/*"})).map(t=>t.name), ns:await describe({namespace:"tools/core"})})', true);
-  assert.equal(enabled.names.includes('shell'), true);
+  assert.equal(enabled.names.includes('execute'), true);
   assert.ok(enabled.ns.tools.every(t => enabled.names.includes(t.name)));
-  assert.equal((await evaluate('text(await search({query:"shell",namespace:"tools/*"}))', true)).some(t=>t.name==='shell'), true);
+  assert.equal((await evaluate('text(await search({query:"execute",namespace:"tools/*"}))', true)).some(t=>t.name==='execute'), true);
   assert.equal(await evaluate('text(await describe({namespace:"other"}))'), null);
-  const invalid = await evaluate('try { await search({query:"shell",limit:0}) } catch(e) { text(e.message) }');
+  const invalid = await evaluate('try { await search({query:"execute",limit:0}) } catch(e) { text(e.message) }');
   assert.match(invalid, /positive/);
   const malformed = await evaluate('try { await search("bad") } catch(e) { text(e.message) }');
   assert.match(malformed, /options object/);
@@ -80,9 +80,9 @@ test('discovery descriptions stay short and detailed guidance appears only on de
 
 test('search({namespace:"tools/*"}) with no arguments returns every enabled tool without the default search limit', {timeout:20000}, async () => {
   const all = await evaluate('text(await search({namespace:"tools/*"}))', true);
-  assert.equal(all.length, 36);
+  assert.equal(all.length, 35);
   assert.ok(all.every(t => ['tools/core','tools/runtime','tools/memory','tools/pty','tools/misc'].includes(t.namespace) && t.name && t.description));
-  assert.ok(all.some(t => t.name === 'shell'));
+  assert.ok(all.some(t => t.name === 'execute'));
   assert.deepEqual(await evaluate('text(await search({namespace:"tools/*"}))', true), all);
   const limited = await evaluate('text(await search({namespace:"tools/*",limit:5}))', true);
   assert.equal(limited.length, 5);
@@ -95,7 +95,7 @@ test('namespace discovery lists categories and filters tools', {timeout:20000}, 
   assert.ok(result.pty.tools.some(t => t.name === 'createSession'));
   assert.ok(result.misc.tools.some(t => t.name === 'notify'));
   assert.ok(result.filtered.every(t => t.namespace === 'tools/misc'));
-  assert.ok(result.pty.tools.every(t => !['write','shell','notify'].includes(t.name)));
+  assert.ok(result.pty.tools.every(t => !['write','execute','notify'].includes(t.name)));
 });
 
 test('extra core operators are available by default and belong to tools/core', {timeout:20000}, async () => {
@@ -104,7 +104,7 @@ test('extra core operators are available by default and belong to tools/core', {
   const extra = await evaluate('text({all:await search({namespace:"tools/*"}),pi:await describe({namespace:"tools/core"})})', false, true);
   assert.ok(['list','grep','find'].every(name => extra.all.some(t => t.name === name && t.namespace === 'tools/core')));
   assert.ok(['list','grep','find'].every(name => extra.pi.tools.some(t => t.name === name)));
-  assert.equal(extra.all.some(t => t.name === 'shell'), true);
+  assert.equal(extra.all.some(t => t.name === 'execute'), true);
   const both = await evaluate('text((await search({namespace:"tools/*"})).filter(t=>t.namespace==="tools/core").map(t=>t.name))', true, true);
   assert.ok(['read','write','edit','list','grep','find'].every(name => both.includes(name)));
 });
