@@ -19,7 +19,7 @@ export const codemodeDefinition: ToolDefinition = {
   description: `Run JavaScript as an async function body in an isolated QuickJS sandbox (not JSON or a code fence). Top-level await works.
 - Call tools with await tools.<name>({ ...args }); calls resolve to text or structured output and throw on failure.
 - tools/core: read files with read, create/replace with write, modify existing files with edit; prefer these over scripts for routine file edits.
-- tools/runtime: execute for one-shot commands or Python code using the server runtime allowlist.
+- tools/runtime: use execute for non-interactive shell commands (Bash, PowerShell, CMD), builds, tests, and Python scripts. Example: text(await tools.execute({code: "git status"})). Omit runtime for the default shell. For Python or another shell, inspect JSON.parse(await tools.systemInfo({})).runtime.runtimes and pass an exact advertised path as runtime. Normally omit timeout; long work detaches automatically.
 - tools/memory: explicit conversation memory freeze and ownership transfer.
 - tools/pty: persistent interactive terminal sessions and TTY-dependent work; tools/misc: clipboard, notifications, and timing.
 - At the beginning of each conversation, run await search({namespace: "skills/*"}) once to check for available Skills; if any are returned, inspect relevant Skills and read their SKILL.md as needed. If none are returned (--skills may be disabled), proceed with ordinary tool discovery. Do not repeat initial Skills discovery on every call.

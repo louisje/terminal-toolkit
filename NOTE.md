@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- execute() Agent Guidance：修正 Codemode 搜尋摘要、標準 MCP 描述、namespace、systemInfo 及內建 Skill 過時 API；九組查詢由 3/9 改善至 9/9（全工具及 runtime namespace），專項 17/17，完整回歸 235 項（233 通過、2 略過、0 失敗），lint 0 errors／26 warnings。未改執行機制，待部署後 Agent 實際使用驗收。
+
 - Unified execute(): Runtime Registry、Socket Server/MCP serverInfo、systemInfo、標準工具及 Codemode 接線完成初版；build 成功，針對性回歸 31/31；新增 Runtime Discovery 與 direct/socket serverInfo 專項 8/8，完整回歸 232 項（230 通過、2 略過、0 失敗），lint 0 errors／26 warnings。Windows/MSYS2、Termux 策略 fixture 通過，實機未驗證；Linux 回歸以隔離 fdfind 補足依賴。待部署及實機驗收，正式服務尚未重啟。詳見 [Runtime design](docs/runtime-execution-design.md)。
 
 - Reincarnation：新增暫態記憶投胎／重生、一次性信令、上一代唯讀、同來源身分隔離及內建 Skill；建置成功，工具數量斷言已同步；針對性回歸 27/27，完整 npm test 224 項（222 通過、2 略過、0 失敗），lint 0 errors／26 warnings。四種 MCP 整合模式均驗證多次輪迴、唯讀及隔離；待提交、部署及實際 ChatGPT 跨對話驗收。契約見 [working memory](docs/working-memory.md)。

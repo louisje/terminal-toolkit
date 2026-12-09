@@ -108,3 +108,27 @@ test('extra core operators are available by default and belong to tools/core', {
   const both = await evaluate('text((await search({namespace:"tools/*"})).filter(t=>t.namespace==="tools/core").map(t=>t.name))', true, true);
   assert.ok(['read','write','edit','list','grep','find'].every(name => both.includes(name)));
 });
+
+test('execute is discoverable by shell and Python vocabulary', {timeout:20000}, async () => {
+  const queries = ['shell','bash','python','command','execute','run','script','shell command','python code'];
+  const result = await evaluate(`const out = {}; for (const query of ${JSON.stringify(queries)}) {
+    out[query] = {};
+    for (const namespace of ["tools/*", "tools/runtime"]) {
+      out[query][namespace] = (await search({query, namespace})).map(t => t.name);
+    }
+  } text(out);`);
+  for (const query of queries) {
+    for (const namespace of ['tools/*', 'tools/runtime']) {
+      assert.ok(result[query][namespace].includes('execute'), query + ' in ' + namespace);
+    }
+  }
+});
+
+test('builtin runtime skill uses current discovery API and execution examples', {timeout:20000}, async () => {
+  const skill = await evaluate('text(await tools.read({path:"builtin://skills/terminal-toolkit/SKILL.md"}))');
+  assert.doesNotMatch(skill, /\b(?:searchTools|describeTool|describeNamespace)\(/);
+  assert.match(skill, /tools\.execute\(\{code:/);
+  assert.match(skill, /tools\.systemInfo\(\{\}\)/);
+  assert.match(skill, /tools\.getToolStat\(/);
+  assert.match(skill, /runtime: pythonPath/);
+});

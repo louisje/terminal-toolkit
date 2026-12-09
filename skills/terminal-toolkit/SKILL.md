@@ -1,13 +1,12 @@
 ---
 name: terminal-toolkit
 description: |
-  Use terminal-toolkit instead of Bash when the user's real shell matters: its cwd,
-  exported environment (including PATH), aliases, and tmux state persist, while
-  built-in Bash runs a fresh subprocess. Also prefer it for interactive input,
-  observable or risky commands, TUI/TTY programs, or when Bash is unavailable.
+  Work on the Terminal Toolkit host: execute non-interactive shell commands, Bash,
+  PowerShell, CMD and Python scripts; read, edit and search files; or use persistent
+  PTY sessions for interactive input, environment continuity and TUI/TTY programs.
 ---
 
-# Terminal Toolkit: When to Use the User's Real Shell Instead of Bash
+# Terminal Toolkit: File Operations, Runtime Execution and Interactive PTY
 
 ## Skill discovery at the start of a conversation
 
@@ -56,7 +55,7 @@ whether the command technically requires a TTY.
 
 Programs that need a real terminal: `vim`, `less`, `htop`, `kubectl edit`, color
 output, progress bars, `fzf`, `watch`, or anything that needs to be observed while
-still running. For current PTY guidance, read `describeNamespace("tools/pty")` in Codemode or the relevant tool descriptions from `tools/list` in standard MCP. Normal operation does not depend on `initialize.instructions`.
+still running. For current PTY guidance, read `describe({namespace: "tools/pty"})` in Codemode or the relevant tool descriptions from `tools/list` in standard MCP. Normal operation does not depend on `initialize.instructions`.
 
 ### 5. Built-in Bash is unavailable
 
@@ -134,29 +133,36 @@ long-running command finishes while they're not watching). The Core Operators (`
 
 This opt-in mode exposes **only one MCP function**, `codemode`. The other Terminal
 MCP operators remain available *inside* its QuickJS script as `tools.<name>(args)`;
-Core Operators are always enabled; `--extra-core-operators` governs which optional tools
-exist. Use `describeNamespace("tools/pty")` for PTY/session guidance; standard MCP exposes essential guidance through each tool description.
+Core Operators are always enabled; `--extra-core-operators` is a deprecated no-op.
+Use `describe({namespace: "tools/pty"})` for PTY/session guidance; standard MCP exposes essential guidance through each tool description.
 
 Example (`code` argument to `codemode`):
 
 ```javascript
-const all = await searchTools(); // all tools, with descriptions
+const all = await search({namespace: "tools/*"});
 text(all);
-const matches = await searchTools("execute", { namespace: "tools/runtime", limit: 5 });
-text(matches);
-text(await describeNamespace("tools/pty")); // instructions and tool descriptions
-const shell = await describeTool("execute"); // enabled by default
-text(shell?.inputSchema);
-// Core Operators are always available:
-// text(await tools.execute({ code: "git status --short" }));
+text(await search({query: "shell", namespace: "tools/runtime"}));
+text(await describe({namespace: "tools/runtime", name: "execute"}));
+text(await tools.execute({code: "git status --short"}));
 ```
 
-`searchTools()` lists all currently available tools with names, namespaces, and
-descriptions; pass a query to filter the results. `describeNamespace("tools/pty")`
-provides namespace instructions and available tools with descriptions.
-`describeTool(name)` provides the tool-specific instruction and input schema,
-without repeating the description already available during discovery. Use
-descriptions to discover tools and instructions to learn how to invoke them.
+For Python, first inspect the host's runtime allowlist, then select the advertised Python executable path:
+
+```javascript
+const info = JSON.parse(await tools.systemInfo({}));
+text(info.runtime);
+// Use an exact Python path from info.runtime.runtimes, if available.
+const pythonPath = info.runtime.runtimes.find(p => /(?:^|[\\/])python(?:\.exe)?$/i.test(p));
+if (pythonPath) text(await tools.execute({code: "print(1 + 2)", runtime: pythonPath}));
+```
+
+In standard MCP, call `execute({code: "git status --short"})` directly.
+For Python, pass the advertised executable path as `runtime`; omit it for ordinary shell commands.
+The old shell and python tools have been replaced by execute.
+
+`search({query?, namespace?, name?, limit?})` discovers tools by name and short description.
+`describe({namespace, name?})` returns namespace guidance or the selected tool's instruction and schema.
+Use descriptions to discover tools and instructions to learn how to invoke them.
 Only `text()`, `image()`, explicit return values and errors are returned to the
 agent; do not dump large intermediate results. Use `Promise.allSettled()` for
 independent calls where partial failures are acceptable. QuickJS has no direct
@@ -165,15 +171,13 @@ A new JavaScript execution starts for each call; terminal sessions persist.
 
 ### Codemode usage statistics
 
-Codemode also provides `getToolStat()` as a built-in global function, alongside
-`searchTools()`, `describeTool()`, and `describeNamespace()`. It is **not**
-an MCP tool or a member of `tools.*`, and does not appear in `searchTools()`.
+Use the `tools/misc` tool `getToolStat` for discovery and execution statistics.
 
 ```javascript
-text(await getToolStat()); // all discovery and tool execution statistics
-text(await getToolStat({ category: "discovery" })); // search/describe usage
-text(await getToolStat({ category: "tool" })); // actual tools.* calls
-text(await getToolStat({
+text(await tools.getToolStat({}));
+text(await tools.getToolStat({ category: "discovery" }));
+text(await tools.getToolStat({ category: "tool" }));
+text(await tools.getToolStat({
   category: "tool",
   namespace: "tools/core",
   sortBy: "calls",
@@ -189,8 +193,7 @@ the function returns all available statistics, sorted by call count.
 The result includes `since`, `totalCalls`, and per-function `tools` entries
 with call counts, success/error/cancellation counts, and timing metrics.
 `discovery` additionally reports search query strings with counts and result
-metrics, per-tool `describeTool()` counts, and per-namespace
-`describeNamespace()` counts (`"(all)"` means no namespace argument).
+metrics and describe counts keyed by namespace or namespace/tool name.
 Distinct search queries are bounded to 1,000 entries and 256 characters each.
 
 Counters accumulate across Codemode executions in the current MCP server process

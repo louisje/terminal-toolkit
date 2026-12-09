@@ -85,3 +85,17 @@ test('core operators remain available with Extra Core disabled', () => {
     for (const name of ['list', 'grep', 'find'])
       assert.ok(definitions.some(tool => tool.name === name), name);
 });
+
+test('execute guidance explains shell default and explicit Python runtime in both modes', () => {
+  for (const definitions of [getMcpToolDefinitions(), getCodemodeToolDefinitions()]) {
+    const tool = definitions.find(t => t.name === 'execute')!;
+    const guidance = tool.instruction ?? tool.description;
+    for (const word of ['shell commands', 'Bash', 'PowerShell', 'CMD', 'Python', 'systemInfo', 'omit runtime']) {
+      assert.ok(guidance.includes(word), word);
+    }
+    assert.deepEqual(tool.inputSchema.required, ['code']);
+    const info = definitions.find(t => t.name === 'systemInfo')!;
+    assert.match(info.instruction ?? info.description, /runtime\.runtimes/);
+    assert.match(info.instruction ?? info.description, /runtime\.defaultRuntime/);
+  }
+});
