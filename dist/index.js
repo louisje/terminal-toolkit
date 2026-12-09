@@ -6112,12 +6112,14 @@ function discoverRuntimes(env5 = process.env, platform2 = process.platform, conf
   const explicit = configured ? find(configured) : void 0;
   const kindOf = (file) => {
     const name = pathApi.basename(file).toLowerCase().replace(/\.exe$/, "");
+    if (name === "node") return "node";
     if (name === "python") return "python";
     return name === "cmd" ? "cmd" : ["pwsh", "powershell"].includes(name) ? "powershell" : "shell";
   };
   if (explicit) add(explicit, kindOf(explicit));
   const bash = add(find("bash"), "shell");
   add(find("python"), "python");
+  add(find("node"), "node");
   const powershell = windows ? explicit && kindOf(explicit) === "powershell" ? explicit : add(find("pwsh.exe") ?? find("powershell.exe"), "powershell") : void 0;
   const cmd = windows ? add(find("cmd.exe"), "cmd") : void 0;
   const defaultRuntime = configured ? explicit : windows && !msys ? powershell ?? cmd ?? bash : bash ?? powershell ?? cmd;
@@ -6127,6 +6129,8 @@ function discoverRuntimes(env5 = process.env, platform2 = process.platform, conf
       const selected = runtimes.find((r) => r.executable === (runtime ?? defaultRuntime));
       if (!selected) throw new Error(runtime === void 0 ? "No default runtime is configured; inspect serverInfo or systemInfo" : "Runtime is not in the executable allowlist; inspect serverInfo or systemInfo");
       switch (selected.kind) {
+        case "node":
+          return { command: selected.executable, args: ["-"], input: code };
         case "python":
           return { command: selected.executable, args: ["-u", "-"], input: code };
         case "cmd":
@@ -40383,7 +40387,7 @@ var init_systemInfo = __esm({
     init_registry();
     systemInfoTool = {
       name: "systemInfo",
-      description: "Get a concise read-only summary of the Terminal Toolkit host OS, distribution, compatibility environment (WSL/MSYS2/Termux), runtime, shell, paths and Primary Session state. Reports runtime.runtimes (the exact allowed absolute executable paths for execute) and runtime.defaultRuntime (used when execute omits runtime). Inspect these before selecting Python or an alternate shell. Useful when first connecting to an unfamiliar host; does not create a session or probe with shell commands.",
+      description: "Get a concise read-only summary of the Terminal Toolkit host OS, distribution, compatibility environment (WSL/MSYS2/Termux), runtime, shell, paths and Primary Session state. Reports runtime.runtimes (the exact allowed absolute executable paths for execute) and runtime.defaultRuntime (used when execute omits runtime). Inspect these before selecting Python, Node.js or an alternate shell. Useful when first connecting to an unfamiliar host; does not create a session or probe with shell commands.",
       inputSchema: { type: "object", properties: {}, required: [] }
     };
   }
@@ -49383,7 +49387,7 @@ var init_operators = __esm({
       { name: "read", description: "Read a text file or builtin://, result://, execution:// or conversation-scoped memory:// virtual file; prefer read over shell cat/head/tail for routine inspection. offset is a 1-indexed line number or negative from EOF (-1 is last line). Metadata reports size in bytes and totalLines. Content exceeding 16 KiB is suppressed; narrow offset/limit. Timeout returns incomplete results.", inputSchema: { type: "object", properties: { path: { type: "string" }, offset: { type: "integer", description: "Nonzero; negative counts from EOF" }, limit: { type: "integer", minimum: 1 }, timeout: { type: "number", minimum: 0, maximum: 90, description: "Seconds, default 30; 0 disables the local timeout only; inherited deadlines still apply" } }, required: ["path"] } },
       { name: "write", description: "Create or replace a complete text file (including conversation-scoped memory:// files) directly, creating parent directories and overwriting existing content. Prefer write over shell redirection or heredocs for whole-file writes.", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } },
       { name: "edit", description: "Modify an existing text file (including memory:// files) with exact unique non-overlapping string replacements. Prefer edit over shell sed -i or scripted replacements. Replacement-only: not an append/prepend primitive.", inputSchema: { type: "object", properties: { path: { type: "string" }, edits: { type: "array", items: { type: "object", properties: { oldText: { type: "string" }, newText: { type: "string" } }, required: ["oldText", "newText"] } } }, required: ["path", "edits"] } },
-      { name: "execute", description: 'Execute shell commands (Bash, PowerShell, CMD) or Python scripts in a fresh non-interactive subprocess on the Terminal Toolkit host. Use this instead of the former shell() and python() tools for one-shot commands, builds, tests, and scripts. For ordinary shell commands, pass code only and omit runtime to use the default shell (for example, execute({code: "git status"})). For Python or a different shell, inspect systemInfo().runtime.runtimes and use the exact advertised absolute executable path as runtime; do not guess paths or pass interpreter arguments. No shell heredoc is needed for Python. Prefer read/write/edit for routine file operations. Normally omit timeout; let execution continue automatically in the background if the foreground wait expires. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion. Use PTY when interaction or persistent shell state is needed.', inputSchema: { type: "object", properties: { code: { type: "string", description: "Shell command or script, or Python source code when selecting a Python runtime" }, runtime: { type: "string", description: "Optional. Omit for ordinary shell commands; for Python or another shell use an exact absolute executable path from systemInfo().runtime.runtimes" }, timeout: { type: "number", minimum: 0, description: `Foreground wait in seconds (default ${DEFAULT_WAIT_SECONDS}, maximum ${MAX_WAIT_SECONDS}). Normally omit; expiry automatically backgrounds execution.` } }, required: ["code"] } }
+      { name: "execute", description: 'Execute shell commands (Bash, PowerShell, CMD) or Python and Node.js (node, nodejs, JavaScript, js) scripts in a fresh non-interactive subprocess on the Terminal Toolkit host. Use this instead of the former shell() and python() tools for one-shot commands, builds, tests, and scripts. For ordinary shell commands, pass code only and omit runtime to use the default shell (for example, execute({code: "git status"})). For Python, Node.js or a different shell, inspect systemInfo().runtime.runtimes and use the exact advertised absolute executable path as runtime; do not guess paths or pass interpreter arguments. No shell heredoc is needed for Python or Node.js. Node.js runs outside Codemode QuickJS. Prefer read/write/edit for routine file operations. Normally omit timeout; let execution continue automatically in the background if the foreground wait expires. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. If an executionId is returned, use waitExecution when subsequent work depends on completion. Use PTY when interaction or persistent shell state is needed.', inputSchema: { type: "object", properties: { code: { type: "string", description: "Shell command or script, or Python/JavaScript source code when selecting a Python/Node.js runtime" }, runtime: { type: "string", description: "Optional. Omit for ordinary shell commands; for Python, Node.js or another shell use an exact absolute executable path from systemInfo().runtime.runtimes" }, timeout: { type: "number", minimum: 0, description: `Foreground wait in seconds (default ${DEFAULT_WAIT_SECONDS}, maximum ${MAX_WAIT_SECONDS}). Normally omit; expiry automatically backgrounds execution.` } }, required: ["code"] } }
     ];
   }
 });
@@ -49632,9 +49636,8 @@ var init_definitions = __esm({
     namespaceRegistry = {
       "tools/core": {
         defaultEnabled: true,
-        toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"]
+        toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile", "execute", ...runtimeManagementNames]
       },
-      "tools/runtime": { defaultEnabled: true, toolNames: ["execute", ...runtimeManagementNames] },
       "tools/memory": { defaultEnabled: true, toolNames: ["incarnate", "reincarnate"] },
       "tools/pty": {
         defaultEnabled: true,
@@ -49704,7 +49707,7 @@ var init_definitions = __esm({
       read: "Read a text file.",
       write: "Write a text file.",
       edit: "Edit a file by exact string replacement.",
-      execute: "Run non-interactive shell commands (Bash, PowerShell, CMD) or Python code and scripts.",
+      execute: "Run non-interactive shell commands (Bash, PowerShell, CMD) or Python and Node.js (node, nodejs, JavaScript, js) runtime code and scripts.",
       list: "List directory entries.",
       grep: "Search file contents using ripgrep.",
       find: "Find files using fd or fdfind."
@@ -59525,8 +59528,7 @@ import { fileURLToPath as fileURLToPath9 } from "node:url";
 
 // src/tools/namespaceGuidance.ts
 var namespaceRegistryGuidance = {
-  "tools/core": { description: "Dedicated file read/write/edit and search.", instruction: "Prefer read/write/edit for routine file operations instead of shell redirection or sed -i. Use tools/runtime for one-shot commands or Python code; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress. edit performs exact unique replacements, not arbitrary append/prepend." },
-  "tools/runtime": { description: "One-shot shell and Python execution.", instruction: 'Use execute for non-interactive shell commands (Bash, PowerShell, CMD) or Python scripts, replacing shell() and python(). For ordinary shell commands, call tools.execute({code: "git status"}) without runtime. For Python, inspect JSON.parse(await tools.systemInfo({})).runtime.runtimes, select the advertised Python path, and call tools.execute({code: "print(1 + 2)", runtime: pythonPath}). Never guess executable paths. Each call is a stateless subprocess. Normally omit timeout, even for long-running work; expiry automatically detaches. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. Use waitExecution when subsequent work depends on completion. Prefer core read/write/edit for routine file changes; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress.' },
+  "tools/core": { description: "File operations, search, and one-shot execution.", instruction: 'Use execute for non-interactive shell commands (Bash, PowerShell, CMD) or Python and Node.js (JavaScript, nodejs, js) scripts, replacing shell() and python(). For ordinary shell commands, call tools.execute({code: "git status"}) without runtime. For Python, inspect JSON.parse(await tools.systemInfo({})).runtime.runtimes, select the advertised interpreter path, and call tools.execute({code: "print(1 + 2)", runtime: pythonPath}). For Node.js, select the advertised node path and use JavaScript source. Never guess executable paths. Each call is a stateless subprocess. Node.js is external to Codemode QuickJS. Normally omit timeout, even for long-running work; expiry automatically detaches. Use timeout=0 only if explicitly requested or immediate concurrency is necessary. Use waitExecution when subsequent work depends on completion. Prefer core read/write/edit for routine file changes; edit performs exact unique replacements, not arbitrary append/prepend; use tools/pty for interaction, persistent shell state, TTY behavior, or direct human-visible progress.' },
   "tools/memory": { description: "Conversation memory ownership transfer.", instruction: "Use the reincarnation Skill and explicit user authorization before freezing or transferring memory." },
   "tools/pty": { description: "Interactive PTY and terminal session management.", instruction: `Terminal Toolkit exposes a real PTY-backed shell to AI assistants.
 
@@ -59573,7 +59575,7 @@ var codemodeDefinition = {
   description: `Run JavaScript as an async function body in an isolated QuickJS sandbox (not JSON or a code fence). Top-level await works.
 - Call tools with await tools.<name>({ ...args }); calls resolve to text or structured output and throw on failure.
 - tools/core: read files with read, create/replace with write, modify existing files with edit; prefer these over scripts for routine file edits.
-- tools/runtime: use execute for non-interactive shell commands (Bash, PowerShell, CMD), builds, tests, and Python scripts. Example: text(await tools.execute({code: "git status"})). Omit runtime for the default shell. For Python or another shell, inspect JSON.parse(await tools.systemInfo({})).runtime.runtimes and pass an exact advertised path as runtime. Normally omit timeout; long work detaches automatically.
+- tools/core: use execute for non-interactive shell commands (Bash, PowerShell, CMD), builds, tests, and Python or Node.js (JavaScript) scripts. Example: text(await tools.execute({code: "git status"})). Omit runtime for the default shell. For Python, Node.js or another shell, inspect JSON.parse(await tools.systemInfo({})).runtime.runtimes and pass an exact advertised path as runtime. Normally omit timeout; long work detaches automatically.
 - tools/memory: explicit conversation memory freeze and ownership transfer.
 - tools/pty: persistent interactive terminal sessions and TTY-dependent work; tools/misc: clipboard, notifications, and timing.
 - At the beginning of each conversation, run await search({namespace: "skills/*"}) once to check for available Skills; if any are returned, inspect relevant Skills and read their SKILL.md as needed. If none are returned (--skills may be disabled), proceed with ordinary tool discovery. Do not repeat initial Skills discovery on every call.

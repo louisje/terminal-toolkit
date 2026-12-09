@@ -12,16 +12,16 @@ test('getToolStat aggregates discovery and tool usage across codemode calls', { 
     return JSON.parse(result.content[0].text);
   };
   try {
-    await evaluate('text({a:await search({query:"execute",namespace:"tools/*"}),b:await describe({namespace:"tools/runtime",name:"execute"}),c:await describe({namespace:"tools/core"})})');
+    await evaluate('text({a:await search({query:"execute",namespace:"tools/*"}),b:await describe({namespace:"tools/core",name:"execute"}),c:await describe({namespace:"tools/core"})})');
     await evaluate('text(JSON.stringify(await tools.execute({code:"printf ok"})))');
     const stats = await evaluate('text(JSON.parse(await tools.getToolStat({})))');
     assert.equal(stats.discovery.search.queries.find(q => q.query === 'execute').calls, 1);
-    assert.equal(stats.discovery.describe["tools/runtime/execute"], 1);
+    assert.equal(stats.discovery.describe["tools/core/execute"], 1);
     assert.equal(stats.discovery.describe["tools/core"], 1);
     assert.equal(stats.tools.find(t => t.name === 'execute').calls, 1);
     assert.equal(stats.tools.find(t => t.name === 'search').calls, 1);
     const filtered = await evaluate('text(JSON.parse(await tools.getToolStat({category:"tool",namespace:"tools/core"})))');
-    assert.ok(!filtered.tools.some(t => t.name === 'execute'));
+    assert.ok(filtered.tools.some(t => t.name === 'execute'));
     assert.ok(filtered.tools.every(t => t.namespace === 'tools/core'));
     assert.equal(filtered.discovery, undefined);
     const later = await evaluate('text(JSON.parse(await tools.getToolStat({category:"tool",namespace:"tools/misc"})))');

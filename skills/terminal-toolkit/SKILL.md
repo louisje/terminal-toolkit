@@ -2,7 +2,7 @@
 name: terminal-toolkit
 description: |
   Work on the Terminal Toolkit host: execute non-interactive shell commands, Bash,
-  PowerShell, CMD and Python scripts; read, edit and search files; or use persistent
+  PowerShell, CMD, Python and Node.js scripts; read, edit and search files; or use persistent
   PTY sessions for interactive input, environment continuity and TUI/TTY programs.
 ---
 
@@ -141,8 +141,8 @@ Example (`code` argument to `codemode`):
 ```javascript
 const all = await search({namespace: "tools/*"});
 text(all);
-text(await search({query: "shell", namespace: "tools/runtime"}));
-text(await describe({namespace: "tools/runtime", name: "execute"}));
+text(await search({query: "shell", namespace: "tools/core"}));
+text(await describe({namespace: "tools/core", name: "execute"}));
 text(await tools.execute({code: "git status --short"}));
 ```
 
@@ -157,7 +157,7 @@ if (pythonPath) text(await tools.execute({code: "print(1 + 2)", runtime: pythonP
 ```
 
 In standard MCP, call `execute({code: "git status --short"})` directly.
-For Python, pass the advertised executable path as `runtime`; omit it for ordinary shell commands.
+For Python or Node.js, pass the advertised executable path as `runtime`; omit it for ordinary shell commands.
 The old shell and python tools have been replaced by execute.
 
 `search({query?, namespace?, name?, limit?})` discovers tools by name and short description.
@@ -210,3 +210,13 @@ Cancellation cannot undo a completed file edit or a command's side effects.
 A stopped script also does not imply that a PTY session has been terminated.
 
 For `read()`, use positive 1-based offsets or negative offsets from EOF (e.g. -10), with an optional line limit. The read metadata reports full file size in bytes and totalLines even if content is suppressed at 16 KiB; narrow the range yourself. Timeout defaults to 30 seconds (0 disables it, maximum 90); incomplete metadata may be null.
+
+### Node.js execution
+
+Use the exact advertised Node.js executable path (node or node.exe) from systemInfo().runtime.runtimes. Node.js runs outside Codemode QuickJS; source is delivered via stdin.
+
+```javascript
+const info = JSON.parse(await tools.systemInfo({}));
+const nodePath = info.runtime.runtimes.find(p => /(?:^|[\\/])node(?:\.exe)?$/i.test(p));
+if (nodePath) text(await tools.execute({code: "console.log(1 + 2)", runtime: nodePath}));
+```

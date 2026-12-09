@@ -47,7 +47,8 @@
 - [ ] 結構化結果與大型輸出：JSON、表格、圖片、檔案及 VFS 整合。
 - [ ] Persistent Python Runtime：研究對話隔離、常駐 interpreter、生命週期、序列化及資源上限；先驗證可靠的對話識別。
 - [ ] 研究 CPU、記憶體及網路資源限制。
-- [ ] 研究 Python 與 Codemode 的共用生命週期管理及其他語言 Runtime；優先保留語言專屬介面。
+- [ ] 研究外部 Runtime 與 Codemode 的共用生命週期管理及其他語言 Runtime；維持 execute() 統一入口。
+- [ ] Node.js Runtime 在 Windows/MSYS2、Termux 實機驗收（PATH 偵測、stdin 執行及取消）。
 
 ### Codemode 探索與持續狀態
 

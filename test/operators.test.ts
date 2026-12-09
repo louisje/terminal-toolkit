@@ -28,7 +28,7 @@ test("tool definitions expose all operators by default", () => {
 
 test("namespace registry covers every tool and preserves enabled defaults", () => {
   const namespaces = Object.keys(namespaceRegistry);
-  assert.deepEqual(namespaces, ["tools/core", "tools/runtime", "tools/memory", "tools/pty", "tools/misc"]);
+  assert.deepEqual(namespaces, ["tools/core", "tools/memory", "tools/pty", "tools/misc"]);
   assert.ok(Object.values(namespaceRegistry).every(config => config.defaultEnabled));
   const names = Object.values(namespaceRegistry).flatMap(config => [...config.toolNames]);
   assert.equal(new Set(names).size, names.length);
@@ -115,4 +115,16 @@ test("shell uses the environment-selected shell by default", async (t) => {
     else process.env.TERMINAL_TOOLKIT_SHELL = previous;
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("Node.js executes asynchronous code, reports failure and supports cancellation", async (t) => {
+  const runtime = discoverRuntimes().info.runtimes.find(p => /(?:^|[\\/])node(?:\.exe)?$/i.test(p));
+  if (!runtime) return t.skip("Node.js not on PATH");
+  const ok = await handleOperatorTool("execute", {runtime, code: "setTimeout(() => console.log(require('node:path').basename('/a/node-ok')), 20)"});
+  assert.match(ok.content[0].text, /node-ok/);
+  const failed = await handleOperatorTool("execute", {runtime, code: "console.error('node-failed'); process.exitCode = 7"});
+  assert.equal(failed.isError, true);
+  assert.match(failed.content[0].text, /node-failed/);
+  assert.match(failed.content[0].text, /code 7/);
+  await finishBackground(await handleOperatorTool("execute", {runtime, code: "setTimeout(() => {}, 10000)", timeout: 0.05}));
 });

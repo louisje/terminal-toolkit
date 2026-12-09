@@ -37,13 +37,13 @@ test('unified search and describe discover tools and skills without loading skil
 test('codemode discovery functions identify tools, schemas and namespace', {timeout:60000}, async () => {
   const found = await evaluate('text(await search({query:"type",limit:3,namespace:"tools/pty"}))');
   assert.ok(found.length <= 3 && found.length > 0);
-  const tool = await evaluate('text(await describe({namespace:"tools/runtime",name:"execute"}))', true);
+  const tool = await evaluate('text(await describe({namespace:"tools/core",name:"execute"}))', true);
   assert.equal(tool.name, 'execute');
   assert.ok(tool.inputSchema.required.includes('code'));
-  assert.equal(tool.namespace, 'tools/runtime');
+  assert.equal(tool.namespace, 'tools/core');
   assert.equal(Object.hasOwn(tool, 'description'), false);
   assert.equal(found[0].namespace, 'tools/pty');
-  assert.equal((await evaluate('text(await describe({namespace:"tools/runtime",name:"execute"}))')).name, 'execute');
+  assert.equal((await evaluate('text(await describe({namespace:"tools/core",name:"execute"}))')).name, 'execute');
   const ns = await evaluate('text(await describe({namespace:"tools/pty"}))');
   assert.equal(ns.namespace, 'tools/pty');
   assert.equal(ns.tools.some(t => t.name === 'execute'), false);
@@ -81,7 +81,7 @@ test('discovery descriptions stay short and detailed guidance appears only on de
 test('search({namespace:"tools/*"}) with no arguments returns every enabled tool without the default search limit', {timeout:20000}, async () => {
   const all = await evaluate('text(await search({namespace:"tools/*"}))', true);
   assert.equal(all.length, 35);
-  assert.ok(all.every(t => ['tools/core','tools/runtime','tools/memory','tools/pty','tools/misc'].includes(t.namespace) && t.name && t.description));
+  assert.ok(all.every(t => ['tools/core','tools/memory','tools/pty','tools/misc'].includes(t.namespace) && t.name && t.description));
   assert.ok(all.some(t => t.name === 'execute'));
   assert.deepEqual(await evaluate('text(await search({namespace:"tools/*"}))', true), all);
   const limited = await evaluate('text(await search({namespace:"tools/*",limit:5}))', true);
@@ -90,8 +90,9 @@ test('search({namespace:"tools/*"}) with no arguments returns every enabled tool
 
 test('namespace discovery lists categories and filters tools', {timeout:20000}, async () => {
   const result = await evaluate('text({categories:(await search({namespace:"tools/*"})).map(x=>x.namespace).filter((x,i,a)=>a.indexOf(x)===i).map(name=>({name})),pty:await describe({namespace:"tools/pty"}),misc:await describe({namespace:"tools/misc"}),pi:await describe({namespace:"tools/core"}),filtered:await search({namespace:"tools/misc"})})', true);
-  assert.deepEqual(new Set(result.categories.map(n => n.name)), new Set(['tools/core','tools/runtime','tools/memory','tools/pty','tools/misc']));
+  assert.deepEqual(new Set(result.categories.map(n => n.name)), new Set(['tools/core','tools/memory','tools/pty','tools/misc']));
   assert.ok(result.pi.tools.some(t => t.name === 'write'));
+  assert.ok(['execute','listExecutions','getExecution','waitExecution','cancelExecution','removeExecution'].every(name => result.pi.tools.some(t => t.name === name)));
   assert.ok(result.pty.tools.some(t => t.name === 'createSession'));
   assert.ok(result.misc.tools.some(t => t.name === 'notify'));
   assert.ok(result.filtered.every(t => t.namespace === 'tools/misc'));
@@ -109,16 +110,16 @@ test('extra core operators are available by default and belong to tools/core', {
   assert.ok(['read','write','edit','list','grep','find'].every(name => both.includes(name)));
 });
 
-test('execute is discoverable by shell and Python vocabulary', {timeout:20000}, async () => {
-  const queries = ['shell','bash','python','command','execute','run','script','shell command','python code'];
+test('execute is discoverable by shell, Python and Node.js vocabulary', {timeout:20000}, async () => {
+  const queries = ['shell','bash','python','command','execute','run','script','shell command','python code','node','node.js','nodejs','javascript','js','runtime'];
   const result = await evaluate(`const out = {}; for (const query of ${JSON.stringify(queries)}) {
     out[query] = {};
-    for (const namespace of ["tools/*", "tools/runtime"]) {
+    for (const namespace of ["tools/*", "tools/core"]) {
       out[query][namespace] = (await search({query, namespace})).map(t => t.name);
     }
   } text(out);`);
   for (const query of queries) {
-    for (const namespace of ['tools/*', 'tools/runtime']) {
+    for (const namespace of ['tools/*', 'tools/core']) {
       assert.ok(result[query][namespace].includes('execute'), query + ' in ' + namespace);
     }
   }

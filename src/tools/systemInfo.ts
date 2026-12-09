@@ -6,7 +6,7 @@ import { TerminalManager } from "../terminal/index.js";
 
 export const systemInfoTool = {
   name: "systemInfo",
-  description: "Get a concise read-only summary of the Terminal Toolkit host OS, distribution, compatibility environment (WSL/MSYS2/Termux), runtime, shell, paths and Primary Session state. Reports runtime.runtimes (the exact allowed absolute executable paths for execute) and runtime.defaultRuntime (used when execute omits runtime). Inspect these before selecting Python or an alternate shell. Useful when first connecting to an unfamiliar host; does not create a session or probe with shell commands.",
+  description: "Get a concise read-only summary of the Terminal Toolkit host OS, distribution, compatibility environment (WSL/MSYS2/Termux), runtime, shell, paths and Primary Session state. Reports runtime.runtimes (the exact allowed absolute executable paths for execute) and runtime.defaultRuntime (used when execute omits runtime). Inspect these before selecting Python, Node.js or an alternate shell. Useful when first connecting to an unfamiliar host; does not create a session or probe with shell commands.",
   inputSchema: { type: "object" as const, properties: {}, required: [] },
 };
 

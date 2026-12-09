@@ -4,7 +4,7 @@
 
 | Layer | Policy | On expiry |
 | --- | --- | --- |
-| Tool foreground wait | 60 seconds default, 90 seconds maximum | shell/python detach and return executionId; waitExecution returns current metadata |
+| Tool foreground wait | 60 seconds default, 90 seconds maximum | execute detaches and return executionId; waitExecution returns current metadata |
 | Request watchdog | 100 seconds | Return tool error and request cooperative cancellation |
 | Tunnel Client response_timeout | Upstream supplied (observed 120 seconds) | Stop forwarding, retire request ID where safe, discard late response |
 

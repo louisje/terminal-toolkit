@@ -57,7 +57,7 @@ test("Windows PowerShell preference, CMD fallback, and exact executable strategi
 });
 
 test("MSYS2 native and POSIX PATH variants discover the same runtimes", () => {
-  const files = ["D:/msys64/usr/bin/bash.exe","D:/msys64/ucrt64/bin/python.exe","C:/Windows/System32/cmd.exe","C:/WindowsApps/python.exe","C:/Users/a/AppData/Local/Microsoft/WindowsApps/python.exe"].map(path.win32.normalize);
+  const files = ["D:/msys64/usr/bin/bash.exe","D:/msys64/ucrt64/bin/python.exe","D:/msys64/ucrt64/bin/node.exe","C:/Windows/System32/cmd.exe","C:/WindowsApps/python.exe","C:/Users/a/AppData/Local/Microsoft/WindowsApps/python.exe"].map(path.win32.normalize);
   const host = fixture(files);
   const a = discoverRuntimes({MSYSTEM:"UCRT64",PATH:"/ucrt64/bin:/usr/bin:C:/Windows/System32"},"win32",undefined,host);
   const b = discoverRuntimes({MSYSTEM:"UCRT64",PATH:"D:/msys64/ucrt64/bin;D:/msys64/usr/bin;C:/Windows/System32"},"win32",undefined,host);
@@ -73,4 +73,20 @@ test("registry remains stable for a server owner", () => {
   const first = initializeRuntimeRegistry(owner);
   assert.equal(initializeRuntimeRegistry(owner,"/missing"),first);
   assert.notEqual(initializeRuntimeRegistry({}),first);
+});
+
+test("Node.js discovery respects PATH, platform and exact allowlist", () => {
+  for (const platform of ["linux", "darwin", "android", "win32"] as const) {
+    const win = platform === "win32";
+    const first = win ? "C:/first" : "/first";
+    const second = win ? "D:/second" : "/second";
+    const normalize = win ? path.win32.normalize : path.posix.normalize;
+    const node = normalize(first + (win ? "/node.exe" : "/node"));
+    const other = normalize(second + (win ? "/node.exe" : "/node"));
+    const registry = discoverRuntimes({PATH: first + (win ? ";" : ":") + second}, platform, undefined, fixture([node, other]));
+    assert.deepEqual(registry.info, {runtimes: [node], defaultRuntime: null});
+    assert.deepEqual(registry.launch("console.log(1)", node), {command: node, args: ["-"], input: "console.log(1)"});
+    assert.throws(() => registry.launch("1", other), /allowlist/);
+    assert.throws(() => registry.launch("1", "node"), /allowlist/);
+  }
 });

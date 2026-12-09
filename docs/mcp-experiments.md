@@ -17,6 +17,6 @@
 
 ## Codemode 探索體驗
 
-- [x] 頂層 `codemode()` description 已揭露 `tools/core` 的 `read`、`write`、`edit`、`tools/runtime` 的 `execute`（Shell commands、Python scripts） 與 PTY/Misc 分工；namespace 與工具描述也加入檔案操作優先規則。後續仍可觀察 Agent 實際選擇行為。
+- [x] 頂層 `codemode()` description 已揭露 `tools/core` 的 `read`、`write`、`edit`、`tools/core` 的 `execute`（Shell commands、Python / Node.js scripts） 與 PTY/Misc 分工；namespace 與工具描述也加入檔案操作優先規則。後續仍可觀察 Agent 實際選擇行為。
 
 後續研究見 [ROADMAP](../ROADMAP.md)。

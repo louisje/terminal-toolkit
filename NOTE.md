@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- Node.js Runtime：沿用 PATH 絕對路徑白名單與 stdin 執行；tools/runtime 公開工具併入 tools/core，內部模組不變。更新 Agent Guidance、15 組搜尋關鍵字及文件；完整回歸 237 項（235 通過、2 略過、0 失敗），以隔離 fdfind 補足測試 PATH；build 成功，lint 0 errors／26 warnings。未提交、未部署；Windows/MSYS2、Termux 實機待驗收。
+
 - execute() Agent Guidance：修正 Codemode 搜尋摘要、標準 MCP 描述、namespace、systemInfo 及內建 Skill 過時 API；九組查詢由 3/9 改善至 9/9（全工具及 runtime namespace），專項 17/17，完整回歸 235 項（233 通過、2 略過、0 失敗），lint 0 errors／26 warnings。未改執行機制，待部署後 Agent 實際使用驗收。
 
 - Unified execute(): Runtime Registry、Socket Server/MCP serverInfo、systemInfo、標準工具及 Codemode 接線完成初版；build 成功，針對性回歸 31/31；新增 Runtime Discovery 與 direct/socket serverInfo 專項 8/8，完整回歸 232 項（230 通過、2 略過、0 失敗），lint 0 errors／26 warnings。Windows/MSYS2、Termux 策略 fixture 通過，實機未驗證；Linux 回歸以隔離 fdfind 補足依賴。待部署及實機驗收，正式服務尚未重啟。詳見 [Runtime design](docs/runtime-execution-design.md)。

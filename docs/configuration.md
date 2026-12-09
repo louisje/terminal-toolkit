@@ -21,7 +21,7 @@ Terminal Toolkit can be configured via command-line arguments and selected envir
 
 ### Core Operators
 
-`read`, `write`, `edit`, `shell`, `list`, `grep`, and `find` are available by default; `--pi-operators` and `--extra-core-operators` are deprecated no-ops. `shell` runs a stateless non-interactive command using the configured shell, and `python` runs stateless Python code. Both support background execution (`timeout=0`) or detachment on foreground wait expiry, managed through `listExecutions`, `getExecution`, `waitExecution`, `cancelExecution`, and `removeExecution`. Use PTY for interactive prompts, TTY requirements, persistent session state, or directly visible terminal work; long duration alone does not require PTY. These operators work in both standard MCP and Codemode.
+The `tools/core` namespace includes file operations, search, `execute`, and execution management. `execute` runs stateless shell commands by default, or Python/Node.js source using an exact advertised executable path from `systemInfo().runtime.runtimes`. Foreground expiry automatically detaches; use `timeout=0` only for explicit background execution or necessary concurrency. Manage jobs with `listExecutions`, `getExecution`, `waitExecution`, `cancelExecution`, and `removeExecution`. Use PTY for interactive prompts or persistent state. These tools work in standard MCP and Codemode. The legacy operator flags are deprecated no-ops.
 
 See [Sandbox Mode](./sandbox.md) for detailed sandbox configuration.
 

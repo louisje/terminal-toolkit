@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { ExecutionOptions } from "./manager.js";
 
-type Kind = "shell" | "python" | "cmd" | "powershell";
+type Kind = "shell" | "node" | "python" | "cmd" | "powershell";
 type Runtime = { executable: string; kind: Kind };
 
 export function splitRuntimePath(raw: string, windows: boolean, msys: boolean): string[] {
@@ -81,12 +81,14 @@ export function discoverRuntimes(env = process.env, platform = process.platform,
   const explicit = configured ? find(configured) : undefined;
   const kindOf = (file: string): Kind => {
     const name = pathApi.basename(file).toLowerCase().replace(/\.exe$/, "");
+    if (name === "node") return "node";
     if (name === "python") return "python";
     return name === "cmd" ? "cmd" : ["pwsh", "powershell"].includes(name) ? "powershell" : "shell";
   };
   if (explicit) add(explicit, kindOf(explicit));
   const bash = add(find("bash"), "shell");
   add(find("python"), "python");
+  add(find("node"), "node");
   const powershell = windows ? (explicit && kindOf(explicit) === "powershell" ? explicit : add(find("pwsh.exe") ?? find("powershell.exe"), "powershell")) : undefined;
   const cmd = windows ? add(find("cmd.exe"), "cmd") : undefined;
   const defaultRuntime = configured ? explicit : windows && !msys ? powershell ?? cmd ?? bash : bash ?? powershell ?? cmd;
@@ -96,6 +98,7 @@ export function discoverRuntimes(env = process.env, platform = process.platform,
       const selected = runtimes.find(r => r.executable === (runtime ?? defaultRuntime));
       if (!selected) throw new Error(runtime === undefined ? "No default runtime is configured; inspect serverInfo or systemInfo" : "Runtime is not in the executable allowlist; inspect serverInfo or systemInfo");
       switch (selected.kind) {
+        case "node": return { command: selected.executable, args: ["-"], input: code };
         case "python": return { command: selected.executable, args: ["-u", "-"], input: code };
         case "cmd": return { command: code, shell: selected.executable };
         case "powershell": return { command: selected.executable, args: ["-NoProfile", "-NonInteractive", "-Command", code] };

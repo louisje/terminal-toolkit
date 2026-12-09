@@ -32,9 +32,8 @@ import { extraOperatorToolDefinitions } from "./extra-operators.js";
 export const namespaceRegistry = {
   "tools/core": {
     defaultEnabled: true,
-    toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile"],
+    toolNames: ["read", "write", "edit", "list", "grep", "find", "mkdir", "removeFile", "moveFile", "statFile", "execute", ...runtimeManagementNames],
   },
-  "tools/runtime": { defaultEnabled: true, toolNames: ["execute", ...runtimeManagementNames] },
   "tools/memory": { defaultEnabled: true, toolNames: ["incarnate", "reincarnate"] },
   "tools/pty": {
     defaultEnabled: true,
@@ -129,7 +128,7 @@ const TOOL_SUMMARIES: Record<string, string> = {
   read: "Read a text file.",
   write: "Write a text file.",
   edit: "Edit a file by exact string replacement.",
-  execute: "Run non-interactive shell commands (Bash, PowerShell, CMD) or Python code and scripts.",
+  execute: "Run non-interactive shell commands (Bash, PowerShell, CMD) or Python and Node.js (node, nodejs, JavaScript, js) runtime code and scripts.",
   list: "List directory entries.",
   grep: "Search file contents using ripgrep.",
   find: "Find files using fd or fdfind.",
