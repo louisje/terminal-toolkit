@@ -1,3 +1,4 @@
+import type { LocalExecutionBinding, TerminalExecutionStatus } from "./executionNotifications.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -72,12 +73,13 @@ export class ExecutionManager {
   get(id: string): Execution | undefined { return this.entries.get(id); }
   list(): Execution[] { return [...this.entries.values()]; }
 
-  async start(options: ExecutionOptions, signal?: AbortSignal): Promise<Execution> {
+  async start(options: ExecutionOptions, signal?: AbortSignal, binding?: LocalExecutionBinding): Promise<Execution> {
     signal?.throwIfAborted();
     if (this.closing) throw new Error("Execution manager is shutting down");
     if (this.starting + this.list().filter(e => e.info.finishedAt === undefined).length >= this.concurrency) throw new Error("Concurrent execution limit reached");
-    this.starting++;
     const id = randomUUID();
+    const publish = binding?.publisher.bind(binding.conversation, id);
+    this.starting++;
     let directory: string;
     try {
       await this.sweep();
@@ -99,6 +101,14 @@ export class ExecutionManager {
     // Consumers may await done instead of ready.
     void ready.catch(() => {});
     const done = new Promise<void>(resolve => { doneResolve = resolve; });
+    let notified = false;
+    const notify = () => {
+      if (!publish || notified || !info.background || info.finishedAt === undefined) return;
+      const status = info.status as TerminalExecutionStatus;
+      if (status !== "completed" && status !== "failed" && status !== "cancelled") return;
+      notified = true;
+      publish(status);
+    };
     const execution: Execution = { info, directory, ready, done, cancel: () => {
       if (finishing || info.finishedAt !== undefined || info.status === "cancelling") return;
       info.status = "cancelling";
@@ -109,6 +119,7 @@ export class ExecutionManager {
       info.background = true;
       info.detachedAt ??= Date.now();
       signal?.removeEventListener("abort", onAbort);
+      notify();
     }};
     this.entries.set(id, execution);
     const onAbort = () => execution.cancel();
@@ -132,6 +143,7 @@ export class ExecutionManager {
       info.finishedAt = Date.now();
       signal?.removeEventListener("abort", onAbort);
       doneResolve();
+      notify(); // Output collectors and file close have already settled.
     };
     try {
       output = await ExecutionOutput.create(directory, this.outputLimit, bytes => {

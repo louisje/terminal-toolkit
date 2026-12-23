@@ -2,6 +2,8 @@
 
 import * as fs from "fs";
 import * as net from "net";
+import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js";
+import { NdjsonReader, FrameBudget, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_PENDING_BYTES } from "./transport/ndjson.js";
 import { trySocketClaim } from "./utils/socketClaim.js";
 import { createRequire } from "module";
 import updateNotifier from "update-notifier";
@@ -395,7 +397,13 @@ if (options.tmux) {
 }
 
 async function main() {
+  if (options.sandbox && (options.useMcp || options.headless || !process.stdin.isTTY)) {
+    console.error("[terminal-toolkit] --sandbox requires interactive terminal mode; MCP and headless execution are not sandboxed.");
+    process.exitCode = 1;
+    return;
+  }
   const socketPath = resolveSocketPath(options.socket);
+  prepareSocketPath(socketPath);
 
   // --mcp uses the lazy socket-backed MCP mode: it claims the socket and
   // starts its PTY only when the first terminal tool is called.
@@ -432,7 +440,8 @@ async function main() {
     });
   } else if (isInteractive) {
     // Interactive mode: Shell on stdin/stdout, tool proxy on Unix socket
-      if (!(await tryAttachInteractive(socketPath))) await startInteractiveMode(socketPath);
+      if (options.sandbox) await startInteractiveMode(socketPath);
+      else if (!(await tryAttachInteractive(socketPath))) await startInteractiveMode(socketPath);
   } else {
     // MCP client mode: Connect to socket, serve MCP over stdio
       await startMcpClientMode(socketPath, { experimentInitialize: options.experimentInitialize, experimentToolsListChanged: options.experimentToolsListChanged, experimentMcpEvents: options.experimentMcpEvents, title: options.title, piExtraOperators: options.piExtraOperators, codemode: options.codemode, skills: options.skills });
@@ -651,7 +660,7 @@ async function startInteractiveMode(socketPath: string): Promise<void> {
     await manager.disposeAsync();
     if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
       releaseClaim();
-      if (await tryAttachInteractive(socketPath)) return;
+      if (!options.sandbox && await tryAttachInteractive(socketPath)) return;
       throw new Error(`Socket ${socketPath} is already bound but cannot be reached; the owning server may have lost its socket path. Restart that server before retrying.`, { cause: error });
     }
     throw error;
@@ -716,6 +725,10 @@ main().catch((error) => {
  * closes its own socket.
  */
 async function tryAttachInteractive(socketPath: string): Promise<boolean> {
+  if (process.platform !== "win32") {
+    try { assertSecureSocket(socketPath); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+  }
   const socket = net.createConnection(socketPath);
   try {
     await new Promise<void>((resolve, reject) => {
@@ -729,7 +742,7 @@ async function tryAttachInteractive(socketPath: string): Promise<boolean> {
     throw error;
   }
 
-  let buffer = "";
+  const reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
   let attached = false;
   let closed = false;
   const detach = () => {
@@ -745,9 +758,9 @@ async function tryAttachInteractive(socketPath: string): Promise<boolean> {
     process.stdin.pause();
   };
   socket.on("data", (chunk) => {
-    buffer += chunk.toString();
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+    let lines: string[];
+    try { lines = reader.push(chunk); }
+    catch { reader.close(); socket.destroy(); return; }
     for (const line of lines) {
       if (!line) continue;
       try {
@@ -764,6 +777,7 @@ async function tryAttachInteractive(socketPath: string): Promise<boolean> {
     }
   });
   socket.on("close", () => {
+    reader.close();
     restore();
     if (attached) process.stdout.write("\n[terminal-toolkit] Detached (server disconnected)\n");
   });
@@ -779,7 +793,9 @@ async function tryAttachInteractive(socketPath: string): Promise<boolean> {
     const detachAt = data.indexOf(0x1d);
     const input = detachAt === -1 ? data : data.subarray(0, detachAt);
     if (input.length && !socket.destroyed) {
-      socket.write(JSON.stringify({ id: 0, method: "input", params: { data: input.toString() } }) + "\n");
+      const frame = JSON.stringify({ id: 0, method: "input", params: { data: input.toString() } }) + "\n";
+      if (Buffer.byteLength(frame) > MAX_SOCKET_PENDING_BYTES - socket.writableLength) socket.destroy();
+      else socket.write(frame);
     }
     if (detachAt !== -1) detach();
   });

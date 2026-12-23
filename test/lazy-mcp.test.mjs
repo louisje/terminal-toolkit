@@ -127,17 +127,19 @@ test("new owner starts after previous owner exits and releases socket", async ()
   }
 });
 
-test("stale socket path is reclaimed when the prior server is gone", async () => {
+test("a regular file at the socket path is preserved and refused", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-stale-"));
   const socket = path.join(dir, "terminal.sock");
-  // A stale socket pathname with no listener must not prevent startup.
+  // A regular file must never be removed as a stale socket.
   await writeFile(socket, "stale");
   const state = spawnNode(["dist/index.js", "--mcp", "--socket", socket], { env: { HOME: dir, USERPROFILE: dir } });
   try {
     await initialize(state);
-    const listing = await sessions(state, 70, false);
-    assert.equal(listing.sessions[0].role, "server");
-    assert.equal(listing.sessions[0].mode, "uninitialized");
+    callTool(state, 70, "listSessions");
+    const response = await waitFor(() => findResponse(state, 70), { timeoutMs: 10000 });
+    assert.equal(response.result?.isError, true);
+    const { readFile } = await import("node:fs/promises");
+    assert.equal(await readFile(socket, "utf8"), "stale");
   } finally {
     state.child.stdin.end();
     await waitFor(() => state.exit, { timeoutMs: 3000 }).catch(() => state.child.kill());

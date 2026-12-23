@@ -1,7 +1,8 @@
+import { NdjsonReader, FrameBudget, FrameRateLimiter, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_CONNECTIONS, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_REQUESTS, MAX_SOCKET_PENDING_BYTES } from "./ndjson.js";
+import { prepareSocketPath, secureSocketListener, listenSecurely } from "../utils/socketSecurity.js";
 import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "../tools/memoryLifecycle.js";
 import { supportsTimeoutWarning, timeoutWarningScope } from "../runtime/timeoutWarning.js";
-import * as fs from "fs";
 import { requestContextStorage, type RequestContext } from "../requestContext.js";
 import { Server as NetServer, Socket } from "net";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -61,7 +62,7 @@ export type ClientConnectedParams = z.infer<typeof clientConnectedSchema>;
  */
 export class SocketTransport implements Transport {
   private socket: Socket;
-  private buffer = "";
+  private readonly reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
 
   onmessage?: (message: JSONRPCMessage) => void;
   onerror?: (error: Error) => void;
@@ -70,34 +71,20 @@ export class SocketTransport implements Transport {
   constructor(socket: Socket) {
     this.socket = socket;
 
-    this.socket.on("data", (data) => {
-      this.buffer += data.toString();
-      this.processBuffer();
-    });
-
-    this.socket.on("error", (error) => {
-      this.onerror?.(error);
-    });
-
-    this.socket.on("close", () => {
-      this.onclose?.();
-    });
-  }
-
-  private processBuffer(): void {
-    const lines = this.buffer.split("\n");
-    this.buffer = lines.pop() || "";
-
-    for (const line of lines) {
-      if (line.trim()) {
-        try {
-          const message = JSON.parse(line) as JSONRPCMessage;
-          this.onmessage?.(message);
-        } catch (error) {
-          this.onerror?.(new Error(`Failed to parse message: ${line}`));
+    this.socket.on("data", (data: Buffer) => {
+      try {
+        for (const line of this.reader.push(data)) {
+          if (line.trim()) this.onmessage?.(JSON.parse(line) as JSONRPCMessage);
         }
+      } catch {
+        this.reader.close();
+        this.onerror?.(new Error("Invalid or oversized socket frame"));
+        this.socket.destroy();
       }
-    }
+    });
+
+    this.socket.on("error", (error) => { this.onerror?.(error); });
+    this.socket.on("close", () => { this.reader.close(); this.onclose?.(); });
   }
 
   async start(): Promise<void> {
@@ -111,6 +98,11 @@ export class SocketTransport implements Transport {
   async send(message: JSONRPCMessage): Promise<void> {
     return new Promise((resolve, reject) => {
       const data = JSON.stringify(message) + "\n";
+      if (Buffer.byteLength(data) > MAX_SOCKET_PENDING_BYTES - this.socket.writableLength) {
+        reject(new Error("Socket output budget exceeded"));
+        this.socket.destroy();
+        return;
+      }
       this.socket.write(data, (error) => {
         if (error) {
           reject(error);
@@ -129,19 +121,15 @@ export function createSocketServer(
   socketPath: string,
   onConnection: (transport: SocketTransport) => void
 ): NetServer {
-  // Remove existing socket file if it exists
-  try {
-    fs.unlinkSync(socketPath);
-  } catch {
-    // Ignore if doesn't exist
-  }
-
+  prepareSocketPath(socketPath);
   const server = new NetServer((socket) => {
     const transport = new SocketTransport(socket);
     onConnection(transport);
   });
 
-  server.listen(socketPath);
+  server.maxConnections = MAX_SOCKET_CONNECTIONS;
+  secureSocketListener(server, socketPath);
+  listenSecurely(server, socketPath);
 
   return server;
 }
@@ -156,15 +144,28 @@ export function createToolProxyServer(
   onClientConnected?: (params: ClientConnectedParams) => void,
     piExtraOperators = true
 ): NetServer {
+  prepareSocketPath(socketPath);
   initializeRuntimeRegistry(manager, manager.getExplicitShell?.());
   let clientCount = 0;
   let nextConnectionId = 0;
   type SocketConnection = BrokerConnection & { sessionId?: string };
   const connections = new Map<number, SocketConnection>();
+  const inputBudget = new FrameBudget(32 * 1024 * 1024);
+  let activeRequests = 0;
+  let activeRequestBytes = 0;
+  const maxActiveRequestBytes = 32 * 1024 * 1024;
+  const globalFrameRate = new FrameRateLimiter(4096, 8192);
+  const writeFrame = (socket: Socket, frame: string): void => {
+    if (socket.destroyed) return;
+    let pending = 0;
+    for (const connection of connections.values()) pending += connection.socket.writableLength;
+    if (Buffer.byteLength(frame) > MAX_SOCKET_PENDING_BYTES - pending) { socket.destroy(); return; }
+    socket.write(frame);
+  };
   const broadcastClientCount = (): void => {
     const message = JSON.stringify({ event: "client.count", data: clientCount }) + "\n";
     for (const connection of connections.values()) {
-      if (!connection.socket.destroyed) connection.socket.write(message);
+      if (!connection.socket.destroyed) writeFrame(connection.socket, message);
     }
   };
   const unsubscribeSessionEvents = manager.onSessionEvent?.((event, sessionId) => {
@@ -172,17 +173,19 @@ export function createToolProxyServer(
     for (const connection of connections.values()) {
       if (connection.socket.destroyed) continue;
       if (!acceptsSystemEvent(connection, event, sessionId)) continue;
-      connection.socket.write(message);
+      writeFrame(connection.socket, message);
     }
   });
   const server = new NetServer((socket) => {
+    if (connections.size >= MAX_SOCKET_CONNECTIONS) { socket.destroy(); return; }
     const connectionId = ++nextConnectionId;
     const connection: SocketConnection = createBrokerConnection(socket);
     connections.set(connectionId, connection);
     clientCount = connections.size;
     manager.setClientCount?.(clientCount);
     broadcastClientCount();
-    let buffer = "";
+    const reader = new NdjsonReader(MAX_SOCKET_REQUEST_BYTES, inputBudget);
+    const frameRate = new FrameRateLimiter(256, 512);
     const inflight = new Map<number, AbortController>();
     const warnings = new Map<number, AbortController>();
     let attached = false;
@@ -204,18 +207,20 @@ export function createToolProxyServer(
     };
     let clientPiExtraOperators = piExtraOperators;
 
-    socket.on("data", async (data) => {
-      buffer += data.toString();
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
+    socket.on("data", (data: Buffer) => {
+      let lines: string[];
+      try { lines = reader.push(data); }
+      catch { reader.close(); socket.destroy(); return; }
+      if (!frameRate.take(lines.length) || !globalFrameRate.take(lines.length)) { socket.destroy(); return; }
       for (const line of lines) {
         if (line.trim()) {
           try {
             const request = JSON.parse(line) as SocketRequest;
+            if (!request || !Number.isSafeInteger(request.id) || typeof request.method !== "string")
+              throw new Error("Invalid socket request");
             if (request.method === "hello") {
               const negotiation = negotiateSocketProtocol(request.params?.protocolVersion);
-              if (!socket.destroyed) socket.write(JSON.stringify({
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({
                 id: request.id,
                 ...negotiation,
               }) + "\n");
@@ -223,17 +228,17 @@ export function createToolProxyServer(
             }
             if (request.method === "subscribe" || request.method === "unsubscribe" || request.method === "publish") {
               const response = handleBrokerRequest(request.method as EventMethod, request.params, connectionId, connection, connections.values());
-              if (!socket.destroyed) socket.write(JSON.stringify({ id: request.id, ...response }) + "\n");
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({ id: request.id, ...response }) + "\n");
               continue;
             }
             if (request.method === "detach") {
               detach();
-              if (!socket.destroyed) socket.write(JSON.stringify({ id: request.id, result: { detached: true } }) + "\n");
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({ id: request.id, result: { detached: true } }) + "\n");
               continue;
             }
             if (request.method === "attach") {
               if (attached || attachPending) {
-                if (!socket.destroyed) socket.write(JSON.stringify({
+                if (!socket.destroyed) writeFrame(socket, JSON.stringify({
                   id: request.id, error: { message: "Session already attached or attachment pending" },
                 }) + "\n");
                 continue;
@@ -258,17 +263,17 @@ export function createToolProxyServer(
                   console.error(`[terminal-toolkit] Interactive client attached (clients: ${clientCount})`);
                   unsubscribeData = session.onData((output) => {
                     if (attached && !socket.destroyed) {
-                      socket.write(JSON.stringify({ event: "output", data: output, ...(attachedSessionId !== "default" ? { sessionId: attachedSessionId } : {}) }) + "\n");
+                      writeFrame(socket, JSON.stringify({ event: "output", data: output, ...(attachedSessionId !== "default" ? { sessionId: attachedSessionId } : {}) }) + "\n");
                     }
                   });
                   unsubscribeExit = session.onExit(() => {
                     if (attached && !socket.destroyed) socket.end();
                   });
-                  if (!socket.destroyed) socket.write(JSON.stringify({
+                  if (!socket.destroyed) writeFrame(socket, JSON.stringify({
                     id: request.id, result: { snapshot, cursor: screen.cursor },
                   }) + "\n");
                 } catch (error) {
-                  if (generation === attachGeneration && !socket.destroyed) socket.write(JSON.stringify({
+                  if (generation === attachGeneration && !socket.destroyed) writeFrame(socket, JSON.stringify({
                     id: request.id, error: { message: error instanceof Error ? error.message : String(error) },
                   }) + "\n");
                 } finally {
@@ -279,13 +284,14 @@ export function createToolProxyServer(
             }
             if (request.method === "input" || request.method === "terminalResize") {
               if (!attached) {
-                if (!socket.destroyed) socket.write(JSON.stringify({
+                if (!socket.destroyed) writeFrame(socket, JSON.stringify({
                   id: request.id, error: { message: attachPending ? "Attachment pending" : "No attached session" },
                 }) + "\n");
                 continue;
               }
               if (request.method === "input") {
-                manager.write(String(request.params?.data ?? ""), attachedSessionId === "default" ? undefined : attachedSessionId);
+                if (typeof request.params?.data !== "string") throw new Error("Terminal input must be a string");
+                manager.write(request.params.data, attachedSessionId === "default" ? undefined : attachedSessionId);
                 continue;
               }
               const cols = Number(request.params?.cols);
@@ -309,9 +315,15 @@ export function createToolProxyServer(
               continue;
             }
             if (inflight.has(request.id)) {
-              if (!socket.destroyed) socket.write(JSON.stringify({
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({
                 id: request.id, error: { message: "Duplicate in-flight request id" },
               }) + "\n");
+              continue;
+            }
+            const requestBytes = Buffer.byteLength(line);
+            if (inflight.size >= MAX_SOCKET_REQUESTS_PER_CONNECTION || activeRequests >= MAX_SOCKET_REQUESTS ||
+                requestBytes > maxActiveRequestBytes - activeRequestBytes) {
+              writeFrame(socket, JSON.stringify({ id: request.id, error: { message: "Socket request capacity exceeded" } }) + "\n");
               continue;
             }
             const controller = new AbortController();
@@ -320,6 +332,8 @@ export function createToolProxyServer(
               controller.signal.addEventListener("abort", () => console.error(`[cancel-trace] ${new Date().toISOString()} socket aborted requestId=${request.id}`), { once: true });
             }
             inflight.set(request.id, controller);
+            activeRequests++;
+            activeRequestBytes += requestBytes;
             const warning = new AbortController();
             if (supportsTimeoutWarning(request.method)) warnings.set(request.id, warning);
             // Do not block later NDJSON frames while a tool is running.
@@ -330,12 +344,14 @@ export function createToolProxyServer(
                   const execute = (signal: AbortSignal) => handleToolRequest(manager, request, onClientConnected, clientPiExtraOperators, (enabled) => { clientPiExtraOperators = clientPiExtraOperators || enabled; }, signal);
                   return execute(controller.signal);
                 }));
-                if (!controller.signal.aborted && !socket.destroyed) socket.write(JSON.stringify(response) + "\n");
+                if (!controller.signal.aborted && !socket.destroyed) writeFrame(socket, JSON.stringify(response) + "\n");
               } catch (error) {
-                if (!controller.signal.aborted && !socket.destroyed) socket.write(JSON.stringify({
+                if (!controller.signal.aborted && !socket.destroyed) writeFrame(socket, JSON.stringify({
                   id: request.id, error: { message: error instanceof Error ? error.message : String(error) },
                 }) + "\n");
               } finally {
+                activeRequests--;
+                activeRequestBytes -= requestBytes;
                 if (inflight.get(request.id) === controller) inflight.delete(request.id);
                 warnings.delete(request.id);
               }
@@ -343,7 +359,7 @@ export function createToolProxyServer(
           } catch (error) {
             const errorMessage =
               error instanceof Error ? error.message : String(error);
-            if (!socket.destroyed) socket.write(
+            if (!socket.destroyed) writeFrame(socket,
               JSON.stringify({
                 id: 0,
                 error: { message: `Parse error: ${errorMessage}` },
@@ -355,6 +371,7 @@ export function createToolProxyServer(
     });
 
     socket.on("close", () => {
+      reader.close();
       const wasAttached = attached;
       detach();
       connections.delete(connectionId);
@@ -373,7 +390,8 @@ export function createToolProxyServer(
   });
 
   if (unsubscribeSessionEvents) server.on("close", unsubscribeSessionEvents);
-  server.listen(socketPath);
+  secureSocketListener(server, socketPath);
+  listenSecurely(server, socketPath);
 
   return server;
 }
@@ -391,6 +409,13 @@ async function handleToolRequest(
   signal?: AbortSignal
 ): Promise<SocketResponse> {
   const { id, method, params } = request;
+  // The interactive PTY is wrapped by the Sandbox. Other tools execute in
+  // the host process, so never expose them through a sandboxed proxy.
+  if (manager.getSandboxController?.()?.isActive() &&
+      !new Set(["type", "sendKey", "getContent", "getBufferInfo", "resize", "listSessions",
+        "clientConnected", "serverInfo", "sleep"]).has(method)) {
+    return { id, error: { message: "Tool unavailable through sandboxed socket" } };
+  }
   const stats = getStats();
 
   try {

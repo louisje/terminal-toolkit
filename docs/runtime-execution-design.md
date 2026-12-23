@@ -60,3 +60,25 @@ Validated commit `fa2ed74` through the deployed direct MCP/Socket environment an
 The 100-record limit is enforced by sweep, not a strict instantaneous ceiling. Aggregate capacity is reserved across streams; completed records may be reclaimed proactively to make room for another execution. Crash cleanup does not recover jobs or terminate orphan processes. Cross-platform live validation remains follow-up work. All test jobs and isolated test directories were cleaned up; no active test executions remained.
 
 Update NOTE.md at each milestone; commit independently reviewable changes. Do not expose incomplete public features without their required management and cleanup paths. Revisit limits only with explicit design rationale. Existing watchdog, output policy and PTY behavior remain independent.
+
+## Local execution notification experiment
+
+An explicit trusted local adapter may bind a conversation and physical
+connection generation to an execution. The manager supplies the execution ID.
+No public tool argument or default server setting enables notifications.
+Only detached executions publish terminal status after output collectors
+and file closure settle. Each connection has a 64-notice queue including
+the active send. Close fences the publisher and discards pending notices;
+failures and overflow leave polling available. A replacement requires a new
+publisher and receiver generation. Hosted dispatch remains disabled.
+
+Local M6.c acceptance uses a Go MCP SDK client with a Node wire fixture and
+real ExecutionManager children. It covers disconnected notification delivery,
+explicit polling and generation replacement. The live TypeScript SDK server
+and full TypeScript build remain deferred until pinned dependencies are
+available. This experiment does not enable hosted dispatch.
+
+M6 local conditional review retains the opt-in contract. A real Go SDK client
+used the Node wire fixture; this does not validate a live TypeScript SDK server.
+The full TypeScript build and live SDK acceptance remain deferred until pinned
+dependencies are available. No public tool argument enables the publisher.

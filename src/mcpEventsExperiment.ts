@@ -124,7 +124,7 @@ export async function emitTerminalTest(message: string, subscriptionId?: string)
   return { delivered, attempted: subs.length, eventId: event.eventId, timestamp: event.timestamp, responses };
 }
 export function enableMcpEventsExperiment(server: Server): void {
-  const schema = (method: string) => z.object({ method: z.literal(method), params: z.record(z.unknown()).optional() });
+  const schema = (method: string) => z.object({ method: z.literal(method), params: z.record(z.string(), z.unknown()).optional() });
   server.setRequestHandler(schema("events/list"), async () => ({
     events: [{ name: "terminal.test", description: "Manually triggered test message", delivery: ["webhook"], inputSchema: { type: "object", properties: {}, additionalProperties: false }, payloadSchema: { type: "object", properties: { message: { type: "string" } }, required: ["message"], additionalProperties: false } }],
   }));

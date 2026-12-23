@@ -31,7 +31,7 @@ test("getDefaultSocketPath falls back to the platform default when env is unset"
   try {
     const expected = process.platform === "win32"
       ? "\\\\.\\pipe\\terminal-toolkit"
-      : path.join(os.tmpdir(), "terminal-toolkit.sock");
+      : path.join(os.tmpdir(), "terminal-toolkit-" + process.getuid!(), "terminal-toolkit.sock");
 
     assert.equal(getDefaultSocketPath(), expected);
   } finally {

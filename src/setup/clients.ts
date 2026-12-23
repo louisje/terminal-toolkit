@@ -3,6 +3,7 @@ import * as os from "os";
 import * as path from "path";
 import { execSync } from "child_process";
 import * as toml from "smol-toml";
+import { readBoundedToml } from "./configFile.js";
 
 const SERVER_NAME = "terminal-toolkit";
 const SERVER_COMMAND = "terminal-toolkit";
@@ -68,10 +69,7 @@ function writeJsonAtomic(p: string, data: unknown): void {
 }
 
 function readToml(p: string): Record<string, any> {
-  if (!fileExists(p)) return {};
-  const text = fs.readFileSync(p, "utf8");
-  if (!text.trim()) return {};
-  return toml.parse(text);
+  return readBoundedToml(p);
 }
 
 function writeTomlAtomic(p: string, data: Record<string, any>): void {

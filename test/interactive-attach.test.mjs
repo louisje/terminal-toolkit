@@ -120,7 +120,7 @@ test("a conflicting socket path is not removed on startup failure", async () => 
   let output = "";
   contender.onData(data => { output += data; });
   try {
-    await waitFor(() => output.includes("already bound") || output.includes("EADDRINUSE") || output.includes("ENOTSOCK"), { timeoutMs: 12000 }).catch(error => { throw new Error(`${error.message}; contender output: ${output.slice(-1500)}`); });
+    await waitFor(() => output.includes("already bound") || output.includes("EADDRINUSE") || output.includes("ENOTSOCK") || output.includes("Socket path must be a socket owned by the current user"), { timeoutMs: 12000 }).catch(error => { throw new Error(`${error.message}; contender output: ${output.slice(-1500)}`); });
     assert.equal(readFileSync(socketPath, "utf8"), "do-not-remove");
   } finally {
     contender.kill();
@@ -545,8 +545,10 @@ test("socket disconnect releases subscriptions and updates client count", async 
     }
     const send = (i, id, method, params) =>
       clients[i].write(JSON.stringify({ id, method, params }) + "\n");
-    await waitFor(() => messages[0].some(m => m.event === "client.count"));
-    const initialCount = messages[0].filter(m => m.event === "client.count").at(-1).data;
+    // The second connection receives its own count after the server accepts
+    // it. The first connection may still have an older count buffered.
+    await waitFor(() => messages[1].some(m => m.event === "client.count"));
+    const initialCount = messages[1].filter(m => m.event === "client.count").at(-1).data;
     send(0, 800, "subscribe", { topic: "custom.cleanup" });
     await waitFor(() => messages[0].some(m => m.id === 800));
     clients[0].destroy();
@@ -555,6 +557,7 @@ test("socket disconnect releases subscriptions and updates client count", async 
     await waitFor(() => messages[1].some(m => m.id === 801));
     assert.ok(messages[1].find(m => m.id === 801).result.accepted);
     assert.equal(messages[1].some(m => m.event === "custom.cleanup"), false);
+    const afterDisconnect = messages[1].length;
     const replacement = net.createConnection(socketPath);
     clients.push(replacement);
     const replacementMessages = [];
@@ -569,7 +572,7 @@ test("socket disconnect releases subscriptions and updates client count", async 
       replacement.once("connect", resolve);
       replacement.once("error", reject);
     });
-    await waitFor(() => messages[1].some(m => m.event === "client.count" && m.data === initialCount));
+    await waitFor(() => messages[1].slice(afterDisconnect).some(m => m.event === "client.count" && m.data === initialCount));
     send(1, 802, "publish", { topic: "custom.cleanup", data: "not-inherited" });
     await waitFor(() => messages[1].some(m => m.id === 802));
     assert.equal(replacementMessages.some(m => m.event === "custom.cleanup"), false);

@@ -1,10 +1,11 @@
+import { MAX_TERMINAL_COLS, MAX_TERMINAL_ROWS } from "../terminal/dimensions.js";
 import { z } from "zod";
 import { TerminalManager } from "../terminal/index.js";
 import { SESSION_ID_DESCRIPTION } from "./descriptions.js";
 
 export const resizeSchema = z.object({
-  cols: z.number().int().positive().describe("New terminal width in columns"),
-  rows: z.number().int().positive().describe("New terminal height in rows"),
+  cols: z.number().int().positive().max(MAX_TERMINAL_COLS).describe("New terminal width in columns"),
+  rows: z.number().int().positive().max(MAX_TERMINAL_ROWS).describe("New terminal height in rows"),
   sessionId: z.string().optional().describe(SESSION_ID_DESCRIPTION),
 });
 
@@ -18,10 +19,12 @@ export const resizeTool = {
     properties: {
       cols: {
         type: "number",
+        minimum: 1, maximum: MAX_TERMINAL_COLS,
         description: "New terminal width in columns",
       },
       rows: {
         type: "number",
+        minimum: 1, maximum: MAX_TERMINAL_ROWS,
         description: "New terminal height in rows",
       },
       sessionId: {

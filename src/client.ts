@@ -1,3 +1,5 @@
+import { NdjsonReader, FrameBudget, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_PENDING_BYTES } from "./transport/ndjson.js";
+import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js";
 import { runtimeDescription, type RuntimeInfo } from "./runtime/registry.js";
 import { installTimeoutWarning, timeoutWarningScope } from "./runtime/timeoutWarning.js";
 import * as net from "net";
@@ -93,7 +95,6 @@ export async function startMcpClientMode(
   const isRemoteClient = () => !ownedServer;
   const pendingRequests = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   let requestId = 0;
-  let buffer = "";
   const unavailable = () => new Error("Socket server unavailable; reconnecting");
   const failPending = () => {
     for (const pending of pendingRequests.values()) pending.reject(unavailable());
@@ -124,25 +125,23 @@ export async function startMcpClientMode(
 
   function attachSocket(next: net.Socket): void {
     socket = next;
-    buffer = "";
-    next.on("data", (data) => {
-      buffer += data.toString();
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
+    const reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
+    next.on("data", (data: Buffer) => {
+      try {
+        for (const line of reader.push(data)) {
+          if (!line.trim()) continue;
           const response = JSON.parse(line) as SocketResponse;
           const pending = pendingRequests.get(response.id);
           if (!pending) continue;
           pendingRequests.delete(response.id);
           if (response.error) pending.reject(new Error(response.error.message));
           else pending.resolve(response.result);
-        } catch { /* Ignore malformed frames. */ }
-      }
+        }
+      } catch { reader.close(); next.destroy(); }
     });
     next.on("error", (error) => console.error("Socket error:", error.message));
     next.on("close", () => {
+      reader.close();
       if (socket !== next) return;
       socket = undefined;
       failPending();
@@ -167,7 +166,7 @@ export async function startMcpClientMode(
         // Only reclaim a stale pathname after verifying no server accepts connections.
         if (process.platform !== "win32") {
           let stale: { dev: number; ino: number } | undefined;
-          try { const stat = fs.statSync(socketPath); stale = { dev: stat.dev, ino: stat.ino }; }
+          try { const stat = assertSecureSocket(socketPath); stale = { dev: stat.dev, ino: stat.ino }; }
           catch (statError) { if ((statError as NodeJS.ErrnoException).code !== "ENOENT") throw statError; }
           try { await connectToSocket(socketPath).then(s => { s.destroy(); throw new Error("Server recovered"); }); }
           catch (retryError) {
@@ -175,7 +174,7 @@ export async function startMcpClientMode(
             if (retryCode !== "ENOENT" && retryCode !== "ECONNREFUSED" && retryCode !== "ENOTSOCK") throw retryError;
           }
           try {
-            const current = fs.statSync(socketPath);
+            const current = assertSecureSocket(socketPath);
             if (stale && current.dev === stale.dev && current.ino === stale.ino) fs.unlinkSync(socketPath);
           } catch { /* Another client may have claimed it. */ }
         }
@@ -277,7 +276,12 @@ export async function startMcpClientMode(
     signal?: AbortSignal
   ): Promise<unknown> {
     if (!socket || socket.destroyed) throw unavailable();
+    if (pendingRequests.size >= MAX_SOCKET_REQUESTS_PER_CONNECTION) throw new Error("Socket request capacity exceeded");
     const activeSocket = socket;
+    const writeControl = (frame: string): void => {
+      if (Buffer.byteLength(frame) > MAX_SOCKET_PENDING_BYTES - activeSocket.writableLength) { activeSocket.destroy(); return; }
+      if (!activeSocket.destroyed) activeSocket.write(frame);
+    };
     const id = ++requestId;
     const request: SocketRequest = { id, method, params, requestContext: requestContextStorage.getStore() };
 
@@ -285,18 +289,23 @@ export async function startMcpClientMode(
       if (signal?.aborted) { reject(new Error("Tool call aborted")); return; }
       const warning = timeoutWarningScope.getStore();
       const onWarning = () => {
-        if (pendingRequests.has(id) && !activeSocket.destroyed) activeSocket.write(JSON.stringify({ id: ++requestId, method: "responseTimeoutWarning", params: { requestId: id } }) + "\n");
+        if (pendingRequests.has(id) && !activeSocket.destroyed) writeControl(JSON.stringify({ id: ++requestId, method: "responseTimeoutWarning", params: { requestId: id } }) + "\n");
       };
       const cleanup = () => { signal?.removeEventListener("abort", abort); warning?.removeEventListener("abort", onWarning); };
       const abort = () => {
         if (!pendingRequests.delete(id)) return;
-        activeSocket.write(JSON.stringify({ id: ++requestId, method: "cancel", params: { requestId: id } }) + "\n");
+        writeControl(JSON.stringify({ id: ++requestId, method: "cancel", params: { requestId: id } }) + "\n");
         cleanup();
         reject(new Error("Tool call aborted"));
       };
       signal?.addEventListener("abort", abort, { once: true });
+      const frame = JSON.stringify(request) + "\n";
+      if (Buffer.byteLength(frame) > MAX_SOCKET_REQUEST_BYTES ||
+          Buffer.byteLength(frame) > MAX_SOCKET_PENDING_BYTES - activeSocket.writableLength) {
+        cleanup(); reject(new Error("Socket request exceeds frame or output budget")); return;
+      }
       pendingRequests.set(id, { resolve: value => { cleanup(); resolve(value); }, reject: error => { cleanup(); reject(error); } });
-      activeSocket.write(JSON.stringify(request) + "\n", (error) => {
+      activeSocket.write(frame, (error) => {
         if (error) {
           pendingRequests.delete(id);
           cleanup();
@@ -391,6 +400,10 @@ export async function startMcpClientMode(
  * Connect to the interactive terminal's socket
  */
 function connectToSocket(socketPath: string): Promise<net.Socket> {
+  if (process.platform !== "win32") {
+    try { prepareSocketPath(socketPath); assertSecureSocket(socketPath); }
+    catch (error) { return Promise.reject(error); }
+  }
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(socketPath);
     socket.once("connect", () => resolve(socket));

@@ -4,6 +4,24 @@
 
 ## In Progress
 
+- MVP P4 Preview 安全風險處置：已核驗 P3 證據。Toolkit 的本機 TOML 讀取限制為 64 KiB、2048 行、單行 8192 bytes，拒絕非一般檔案及無效 UTF-8，新增負向測試。相容更新 smol-toml 1.9.1 及間接依賴。隔離來源 TypeScript Build 與完整回歸 251 PASS、2 既有 Skip、0 FAIL。
+- npm audit --omit=dev 剩 2 High（Sandbox Runtime / Zod 3 同一漏洞）及 2 Moderate（node-notifier / uuid）。Sandbox 僅接收本機設定與互動產生的權限，已有輸入容量限制，仍未修復上游漏洞。通知路徑使用 uuid v4，未發現受影響的 v3/v5/v6 自帶 buffer 呼叫。未接受發行風險，Production NO-GO。
+- P4 證據：/tmp/tunnel-mvp-p4.x6IVPRv6。候選尚未提交或發行；P3 封存產物不再代表最新來源。
+
+- M6 local conditional closure: notification publisher and local wire-session
+  fixtures pass; Go full and Race regressions pass. TypeScript Build and live stdio MCP now pass; hosted notification dispatch remains deferred.
+  Evidence: /tmp/tunnel-m6-final.tyq8skSa. No deployment or hosted dispatch.
+
+- M6.c：本機 Go MCP SDK 與 Node wire fixture 已完成通知、取消、輪詢及重連驗收。
+  TypeScript Build 與真實 stdio MCP 已通過，Hosted Dispatch 仍暫緩。證據
+  /tmp/tunnel-m6c.ORyjCn8b；Hosted Dispatch 關閉。
+
+- M6.b local execution notifications: opt-in trusted binding, output-finalization
+  barrier and bounded per-connection publisher implemented. Local Node tests
+  and a real child-to-Go receiver probe passed. SDK adapter tested with a
+  double; live SDK/typecheck pending because node_modules is absent. Evidence
+  /tmp/tunnel-m6b.J8Nqbakv. No deployment or hosted dispatch.
+
 - Node.js Runtime：沿用 PATH 絕對路徑白名單與 stdin 執行；tools/runtime 公開工具併入 tools/core，內部模組不變。更新 Agent Guidance、15 組搜尋關鍵字及文件；完整回歸 237 項（235 通過、2 略過、0 失敗），以隔離 fdfind 補足測試 PATH；build 成功，lint 0 errors／26 warnings。未提交、未部署；Windows/MSYS2、Termux 實機待驗收。
 
 - execute() Agent Guidance：修正 Codemode 搜尋摘要、標準 MCP 描述、namespace、systemInfo 及內建 Skill 過時 API；九組查詢由 3/9 改善至 9/9（全工具及 runtime namespace），專項 17/17，完整回歸 235 項（233 通過、2 略過、0 失敗），lint 0 errors／26 warnings。未改執行機制，待部署後 Agent 實際使用驗收。

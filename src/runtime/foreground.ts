@@ -1,3 +1,4 @@
+import type { LocalExecutionBinding } from "./executionNotifications.js";
 import { effectiveToolTimeout, requireMutationBudget } from "./deadline.js";
 import { timeoutWarningScope } from "./timeoutWarning.js";
 import { readFile } from "node:fs/promises";
@@ -10,10 +11,10 @@ const LEGACY_BUFFER_LIMIT = 10 * 1024 * 1024;
 export type RuntimeResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 const result = (text: string, isError = false): RuntimeResult => ({ content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) });
 
-export async function runForeground(manager: ExecutionManager, options: ExecutionOptions, timeout = DEFAULT_WAIT_SECONDS, signal?: AbortSignal): Promise<RuntimeResult> {
+export async function runForeground(manager: ExecutionManager, options: ExecutionOptions, timeout = DEFAULT_WAIT_SECONDS, signal?: AbortSignal, binding?: LocalExecutionBinding): Promise<RuntimeResult> {
   if (!Number.isFinite(timeout) || timeout < 0) throw new Error("timeout must be a finite non-negative number");
   requireMutationBudget(options.tool);
-  const execution = await manager.start(options, signal);
+  const execution = await manager.start(options, signal, binding);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const warning = timeoutWarningScope.getStore();
   let onWarning: (() => void) | undefined;

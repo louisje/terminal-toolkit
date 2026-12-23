@@ -1,5 +1,6 @@
 import * as path from "path";
 import * as os from "os";
+import { privateSocketDirectory } from "./socketSecurity.js";
 
 /**
  * Get the default recording directory.
@@ -32,7 +33,7 @@ export function getDefaultSocketPath(): string {
   if (process.platform === "win32") {
     return "\\\\.\\pipe\\terminal-toolkit";
   }
-  return path.join(os.tmpdir(), "terminal-toolkit.sock");
+  return path.join(privateSocketDirectory(), "terminal-toolkit.sock");
 }
 
 /**

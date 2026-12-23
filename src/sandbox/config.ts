@@ -112,7 +112,22 @@ export function loadConfigFromFile(filePath: string): SandboxPermissions {
     throw new Error(`Sandbox config file not found: ${expandedPath}`);
   }
 
-  const content = fs.readFileSync(expandedPath, "utf-8");
+  const maxBytes = 1024 * 1024;
+  const fd = fs.openSync(expandedPath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  let content: string;
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > maxBytes) throw new Error("Sandbox config must be a regular file of at most 1 MiB");
+    const buffer = Buffer.allocUnsafe(maxBytes + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      const read = fs.readSync(fd, buffer, size, buffer.length - size, null);
+      if (!read) break;
+      size += read;
+    }
+    if (size > maxBytes) throw new Error("Sandbox config exceeds 1 MiB");
+    content = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, size));
+  } finally { fs.closeSync(fd); }
   let config: unknown;
 
   try {
@@ -133,6 +148,17 @@ function validateConfig(config: unknown): SandboxPermissions {
   }
 
   const obj = config as Record<string, unknown>;
+  // Bound work before passing any local configuration to the Sandbox runtime.
+  for (const [group, keys] of [["filesystem", ["readWrite", "readOnly", "blocked"]], ["network", ["allowedDomains"]]] as const) {
+    const section = obj[group];
+    if (!section || typeof section !== "object") continue;
+    for (const key of keys) {
+      const values = (section as Record<string, unknown>)[key];
+      if (Array.isArray(values) && (values.length > 4096 ||
+          values.some(value => typeof value === "string" && value.length > 4096)))
+        throw new Error("Sandbox config exceeds entry limits");
+    }
+  }
   const result: SandboxPermissions = {
     filesystem: {
       readWrite: [],

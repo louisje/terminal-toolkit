@@ -1,3 +1,4 @@
+import { validateTerminalDimensions, MAX_TERMINAL_INPUT_BYTES } from "./dimensions.js";
 import type * as PtyType from "node-pty";
 import * as fs from "fs";
 import * as os from "os";
@@ -271,6 +272,7 @@ ${bannerCmd}
   private async initialize(options: TerminalSessionOptions): Promise<void> {
     const cols = options.cols ?? 80;
     const rows = options.rows ?? 25;
+    validateTerminalDimensions(cols, rows);
     const shell = options.shell ?? getDefaultShell();
 
     // Create headless terminal emulator
@@ -375,6 +377,7 @@ ${bannerCmd}
     if (this.disposed) {
       throw new Error("Terminal session has been disposed");
     }
+    if (Buffer.byteLength(data) > MAX_TERMINAL_INPUT_BYTES) throw new Error("Terminal input exceeds 1 MiB");
     this.ptyProcess.write(data);
     if (data.length > 0) {
       for (const listener of this.inputListeners) listener(data);
@@ -608,6 +611,7 @@ ${bannerCmd}
     if (this.disposed) {
       throw new Error("Terminal session has been disposed");
     }
+    validateTerminalDimensions(cols, rows);
     this.terminal.resize(cols, rows);
     this.ptyProcess.resize(cols, rows);
 

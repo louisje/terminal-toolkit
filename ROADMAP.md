@@ -4,6 +4,13 @@
 
 ## Planned
 
+### MVP Release Readiness（已啟動）
+
+- [ ] 完成 P4 候選範圍與來源雜湊審查，取得兩專案本機 Atomic Commit 授權。提交後由乾淨 commit 重建及驗證鎖定封存包。
+- [ ] 🔴 Sandbox Runtime / Zod 3 的 2 High 仍未修復。等待相容上游修復或明確發行風險決策。node-notifier / uuid 的 2 Moderate 需評估重大版本遷移，現有通知路徑使用 uuid v4。
+- [ ] 確認預覽版發行方式與適用平台。一般 npm 安裝可能解析不同間接依賴；鎖定封存包需解壓後執行 npm ci。發行前另審查標籤與工作流程。
+- [ ] 經各別授權後推送及發行。Hosted Dispatch、CP1～CP6 與非必要正式環境門檻暫緩。Production NO-GO。
+
 ### Deadline propagation（已啟動）
 
 - [ ] 部署後驗證實際上游期限、60 秒預設等待對請求堵塞的影響，以及系統時鐘變動；共用期限接線、Runtime／Filesystem 動態等待及四種 MCP 模式的自動化驗證已完成。契約見 [Deadline propagation](docs/deadline-propagation-design.md)，進度見 NOTE。
