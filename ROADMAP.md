@@ -4,7 +4,10 @@
 
 ## Planned
 
-- [ ] P12 Preview release gates: review the clean candidate evidence and remaining dependency, platform and operational risks before any publication. Production NO-GO.
+- [ ] P12.6: operational acceptance passed in isolation. Real service activation and rollback remain separate release decisions. Production NO-GO.
+
+
+- [ ] P12.5: remote CI acceptance DEFERRED. Finish queued Toolkit macOS jobs and obtain a Tunnel Build binaries result when CI capacity is available. Review remaining release risks before publication; Production NO-GO.
 
 
 ### MVP Release Readiness（已啟動）
