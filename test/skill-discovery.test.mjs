@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { paginateSkillEntries } from "../src/tools/skillDiscovery.ts";
 
 async function connect(flags) {
   const client = new Client({name:"skill-discovery-test",version:"1.0"});
@@ -60,4 +61,40 @@ test("codemode Skill discovery is gated by --skills",{timeout:90000},async()=>{
       assert.equal(Number(r.content[0].text)>0,enabled);
     } finally {await client.close();}
   }
+});
+
+
+test("searchSkills pages complete results with UTF-8 byte-bounded output", {timeout:90000}, async()=>{
+  const client=await connect(["--skills"]);
+  try {
+    const pages=[];let offset=0;
+    do {const page=JSON.parse((await client.callTool({name:"searchSkills",arguments:{query:"",pageSize:2,offset}})).content[0].text);pages.push(page);assert.equal(page.offset,offset);assert.ok(Buffer.byteLength(JSON.stringify(page),"utf8")<=12*1024);offset=page.nextOffset;} while(offset!==null);
+    const all=pages.flatMap(p=>p.skills);
+    assert.equal(all.length,pages[0].total-pages.reduce((n,p)=>n+p.omitted.length,0));
+    assert.equal(new Set(all.map(s=>s.name)).size,all.length);
+    const oversized=await client.callTool({name:"searchSkills",arguments:{pageSize:101}});
+    assert.equal(oversized.isError,true);
+    const bad=await client.callTool({name:"searchSkills",arguments:{offset:-1}});
+    assert.equal(bad.isError,true);
+  } finally {await client.close();}
+});
+
+
+test("pagination respects UTF-8 budgets and skips one oversized metadata entry",()=>{
+  const entry=(name,description)=>({namespace:"skills/builtin",name,description,frontmatter:{description,unicode:"雪🙂".repeat(20)},source:"builtin",path:"builtin://skills/"+name+"/",entrypoint:"SKILL.md",size:1});
+  const page=paginateSkillEntries([entry("one","短い説明"),entry("huge","x".repeat(5000)),entry("two","終わり")],{pageSize:2,offset:0});
+  assert.deepEqual(page.skills.map(x=>x.name),["one","two"]);
+  assert.deepEqual(page.omitted,["huge"]);
+  assert.equal(page.nextOffset,null);
+  assert.ok(Buffer.byteLength(JSON.stringify(page),"utf8")<12*1024);
+  const blocked=paginateSkillEntries([entry("huge","x".repeat(5000)),entry("two","done")],{pageSize:1,offset:0});
+  assert.deepEqual(blocked.skills.map(x=>x.name),["two"]);
+  assert.equal(blocked.nextOffset,null);
+  const many=Array.from({length:11},(_,i)=>entry("name-"+String(i).padStart(2,"0"),"ok"));
+  const a=paginateSkillEntries(many,{pageSize:3,offset:0});
+  const b=paginateSkillEntries(many,{pageSize:3,offset:a.nextOffset});
+  const c=paginateSkillEntries(many,{pageSize:3,offset:b.nextOffset});
+  const d=paginateSkillEntries(many,{pageSize:3,offset:c.nextOffset});
+  assert.deepEqual([...a.skills,...b.skills,...c.skills,...d.skills].map(x=>x.name),many.map(x=>x.name));
+  assert.equal(d.nextOffset,null);
 });

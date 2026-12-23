@@ -25,10 +25,10 @@ test("text blocks are limited independently by UTF-8 bytes", () => {
   assert.equal(result.structuredContent.long.length, 20000);
 });
 
-test("Skills discovery is unlimited, read and Codemode text suppress, other tools store", () => {
+test("Skills discovery, read and Codemode text suppress, other tools store", () => {
   const response = { content: [{ type: "text", text: "x".repeat(16385) }] };
   for (const name of ["searchSkills", "describeSkill"]) {
-    assert.equal(limitResponseForTool(name, response), response);
+    assert.match(limitResponseForTool(name, response).content[0].text, /suppressed/);
   }
   const suppressed = limitResponseForTool("read", response).content[0].text;
   assert.match(suppressed, /suppressed/);

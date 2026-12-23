@@ -89,7 +89,9 @@ export async function skillLocations(overrideRoots?: string[]): Promise<SkillLoc
   return locations.sort((a, b) => Number(b.source === "builtin") - Number(a.source === "builtin"));
 }
 
-export async function skillCatalog(overrideRoots?: string[]) {
+export interface SkillCatalogEntry { namespace: string; name: string; description: string; frontmatter: Record<string, unknown>; source: "builtin" | "file"; path: string; entrypoint: string; size: number }
+
+export async function skillCatalog(overrideRoots?: string[]): Promise<SkillCatalogEntry[]> {
   const result = [];
   for (const location of await skillLocations(overrideRoots)) {
     try {

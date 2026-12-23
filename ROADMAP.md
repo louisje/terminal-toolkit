@@ -31,9 +31,10 @@
 
 - [ ] 正式環境驗證 standard MCP / Codemode 對話隔離、重新連線與對話分支；目前實作進度見 NOTE，契約見 [working memory](docs/working-memory.md)。
 
-### Skills 探索分頁
+### Skills 探索分頁（本機開發結案，PASS_LOCAL）
 
-- [ ] 為 `searchSkills()`、`describeSkill()` 設計分頁及容量控制；保留完整 metadata、穩定排序、過濾與逐頁取得能力，處理多位元組文字、單筆過大及邊界值。現行輸出策略見 [Output policy](docs/output-policy.md)。
+- [x] 2026-12-24：`searchSkills()` 新增 `pageSize`（1–100）與 `offset`，舊 `limit` 相容；頁面 12 KiB、單筆 metadata 4 KiB UTF-8 限制，超大項目列 `omitted`；`searchSkills()`／`describeSkill()` 均套用既有 16 KiB 輸出保護。維持既有 metadata 範圍、排序及過濾。公開 MCP 專項及輸出限制 7/7、build、diff check 通過；本機實際資料三筆（一頁），合成 fixture 驗證多頁遍歷及邊界。01:54 收尾核對 omitted offset 推進、無重複、頁尾終止與舊參數相容；相關公開介面回歸 7 項 exit 0。
+- [ ] 完整回歸、其他平台與真實大量 Skills 目錄相容性待驗，未提交推送。現行輸出策略見 [Output policy](docs/output-policy.md)。
 
 ## Backlog
 

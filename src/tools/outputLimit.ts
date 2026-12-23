@@ -4,7 +4,7 @@ export const MAX_TEXT_BLOCK_BYTES = 16 * 1024;
 
 type OutputPolicy = "unlimited" | "suppress" | "store";
 const toolPolicies: Readonly<Record<string, OutputPolicy>> = {
-  read: "suppress", searchSkills: "unlimited", describeSkill: "unlimited",
+  read: "suppress", searchSkills: "suppress", describeSkill: "suppress",
 };
 const suppressed = "This block was suppressed to protect the context window. Please narrow the request, filter, or summarize the output. Do not repeat operations that may have side effects.";
 

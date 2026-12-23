@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- 2026-12-24 01:52（台北）：P13 收尾文件已推送（Toolkit `afde9fb`／Tunnel `ee847be`）；回歸主線 Skills 探索分頁。`searchSkills()` 支援 pageSize 1–100、offset、舊 limit 相容；UTF-8 頁面/單筆 12/4 KiB，超大項目列 omitted，共用 16 KiB 輸出保護。公開入口及輸出回歸 7/7、npm run build、diff check PASS；實際既有本機資料三筆只一頁，多頁合成測試通過。完整回歸及跨平台待驗，未提交推送；Tunnel 工作樹未改。 01:54 收尾：合成逐頁前進（含 omitted offset）無重複且正確終止，query/name、目錄排序、舊 limit、無效 offset/pageSize 與 16 KiB 保護核對通過；Skills、輸出限制、setup migration、socket lifecycle、diagnose 相關 7 項 exit 0，未跑外部服務／長測。收尾無額外原始碼修改。
+
 - **2026-12-24 01:40（台北）：P13 本機開發結案，PASS_LOCAL。** P13.0–P13.7 Linux arm64 隔離功能、固定來源獨立建置及本機封裝演練完成；12/23 已審查、原子提交並推送 Toolkit `e68719a`（main）、Tunnel `a4ea7ad`（master），遠端 SHA 核對一致。完整證據及限制見 [驗收與交付門檻](docs/p13-local-acceptance.md)。正式候選版本、外部平台／CI、實際產品環境驗收已轉入 ROADMAP 的 Release Readiness；不阻塞無關主線功能開發。未發行、未操作正式服務，Production NO-GO。
 - 2026-12-23 22:25 本機封裝準備：Toolkit WIP npm 封裝／離線安裝／CLI 版本通過；鎖檔演練 215 筆實際依賴吻合、10 筆其他平台選用依賴。一般離線 npm 安裝 213 筆不同依賴組合中 25 筆超出來源鎖檔，正式封裝必須沿用鎖檔流程。Tunnel 既有 A/B 產物與 3,084 筆建置輸入核對通過；兩案拒絕未提交來源與不完整產物；Tunnel 正式 ZIP／離線安裝仍 DEFERRED。未修改原始碼、提交、推送、觸發 CI 或操作正式服務。 證據 `/tmp/p13-pack.O1PSIPdN/`，74 項 SHA-256 通過。
 - P13.7 後續比對：歷史雜湊差異無法追溯（P13.6 缺完整輸入/metadata）；不把文件或路徑差異當已證根因。兩案 install.sh 檔尾空白修整、35 檔空白檢查及 bash -n 通過，其餘 33 檔雜湊不變。Tunnel 當前來源以 Go 1.27.5/GCC11.4.0/Linux arm64、獨立空白 cache、既有離線依賴，兩次建置 exit=0、產物 36,080,183 bytes、hash/Build ID/metadata/cmp 一致，SHA-256 `336fe5e8d602d6e508872df0ccc445b8153a0427790d856a678c95c4fd813806`。本次獨立驗收證據 `/tmp/tunnel-repro.4VeuLmU5/`，manifest SHA-256 `50cafe38d3c6a693c39fa70041472a3be4b21f7608e8eca6b985d9790b7f8cd1`；歷史比對 `/tmp/p137-compare.EanY1xDu/`、manifest SHA-256 `c4ac2a7d1f2caf4f2e885dd75b54a799e0271146dcbbbdff167f5d96424c5407`，均核對。保留測試產物、歷史限制及後續正式門檻，未提交、推送、發行或操作正式服務。
