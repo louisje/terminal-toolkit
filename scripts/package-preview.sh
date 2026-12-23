@@ -23,11 +23,18 @@ trap 'rm -rf "$scratch"' EXIT
 python3 - "$archive" <<'PY'
 import tarfile,sys
 from pathlib import PurePosixPath
+from pathlib import Path
+if Path(sys.argv[1]).stat().st_size > 256*1024*1024:
+ raise SystemExit('archive exceeds size limit')
 with tarfile.open(sys.argv[1], 'r:gz') as t:
+ names=set(); total=0
  for m in t:
-  p=PurePosixPath(m.name)
-  if not p.parts or p.parts[0]!='package' or '..' in p.parts or not (m.isfile() or m.isdir()):
+  p=PurePosixPath(m.name); total+=m.size
+  if len(names)>=10000 or total>512*1024*1024:
+   raise SystemExit('archive exceeds member limits')
+  if not p.parts or p.parts[0]!='package' or p.as_posix()!=m.name.rstrip('/') or '..' in p.parts or m.name in names or not (m.isfile() or m.isdir()):
    raise SystemExit('unsafe tar member: '+m.name)
+  names.add(m.name)
 PY
 tar -xzf "$archive" -C "$scratch"
 cp "$lock" "$scratch/package/package-lock.json"
