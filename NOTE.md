@@ -52,3 +52,10 @@
 - Runtime Execution Manager v1：2026-11-24 完成 macOS 驗收（`fa2ed74`），詳見 [設計與驗收](docs/runtime-execution-design.md)。
 - Response timeout warning：已部署初版（Toolkit `0fb6217`、Tunnel Client `62e43a6`），正式環境基本功能正常；未刻意觸發上游逾時。
 - In-Memory Result Store：詳見 [輸出策略](docs/output-policy.md)。
+
+## P11 Preview — scoped local acceptance
+
+- Clean committed source builds: Toolkit `cd68ef9` (0.7.1-preview.4), Tunnel Client `3854782` (0.0.24-preview.1). Locked offline installation, artifact provenance, direct MCP concurrency, background query/cancellation, request cancellation/session continuity, reconnect, Fx serialized/multiplexed fixtures, generation unit fixtures and full Go regression passed. Toolkit isolated preview.3 → preview.4 → preview.3 smoke and version checks passed.
+- Evidence: `/tmp/mvp11.e7L60Tc8/`, 26 SHA-256 entries verified; manifest SHA-256 `749bb28a626fdd48b99012e224a598b9b5e3b735f18bd6eaec60721dc2b457ff`.
+- Deferred for local checkpoint only: actual socket attachment and default socket migration, physical cross-generation stale-result isolation, Tunnel Client binary upgrade/rollback, fresh full Node/Python/Go Race regression, native macOS/Windows and remote release workflow acceptance. No claim of full production acceptance.
+- Serialized remains default; multiplexed is experimental. Existing 2 High / 2 Moderate dependency findings remain unaccepted (not freshly audited). Preview publication and Production remain NO-GO. No push, tag, release or service restart.
