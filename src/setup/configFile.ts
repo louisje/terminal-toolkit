@@ -37,6 +37,7 @@ export function readBoundedToml(path: string): Record<string, any> {
       }
     }
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length));
-    return text.trim() ? toml.parse(text) : {};
+    try { return text.trim() ? toml.parse(text) : {}; }
+    catch { throw new Error("Check TOML syntax before running setup"); }
   } finally { fs.closeSync(fd); }
 }

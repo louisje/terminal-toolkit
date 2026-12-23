@@ -4,6 +4,19 @@
 
 ## In Progress
 
+- 2026-12-23 20:39（台北）：Louis 已完成 Preview 階段收尾並交接後續產品化。P13.0–P13.7 本機範圍 PASS_LOCAL（Linux arm64 隔離功能；當前 Tunnel 固定來源獨立建置通過），完整 [驗收與交付門檻](docs/p13-local-acceptance.md)。未形成新可發行候選；Production NO-GO。
+- 2026-12-23 22:25 本機封裝準備：Toolkit WIP npm 封裝／離線安裝／CLI 版本通過；鎖檔演練 215 筆實際依賴吻合、10 筆其他平台選用依賴。一般離線 npm 安裝 213 筆不同依賴組合中 25 筆超出來源鎖檔，正式封裝必須沿用鎖檔流程。Tunnel 既有 A/B 產物與 3,084 筆建置輸入核對通過；兩案拒絕未提交來源與不完整產物；Tunnel 正式 ZIP／離線安裝仍 DEFERRED。未修改原始碼、提交、推送、觸發 CI 或操作正式服務。 證據 `/tmp/p13-pack.O1PSIPdN/`，74 項 SHA-256 通過。
+- P13.7 後續比對：歷史雜湊差異無法追溯（P13.6 缺完整輸入/metadata）；不把文件或路徑差異當已證根因。兩案 install.sh 檔尾空白修整、35 檔空白檢查及 bash -n 通過，其餘 33 檔雜湊不變。Tunnel 當前來源以 Go 1.27.5/GCC11.4.0/Linux arm64、獨立空白 cache、既有離線依賴，兩次建置 exit=0、產物 36,080,183 bytes、hash/Build ID/metadata/cmp 一致，SHA-256 `336fe5e8d602d6e508872df0ccc445b8153a0427790d856a678c95c4fd813806`。本次獨立驗收證據 `/tmp/tunnel-repro.4VeuLmU5/`，manifest SHA-256 `50cafe38d3c6a693c39fa70041472a3be4b21f7608e8eca6b985d9790b7f8cd1`；歷史比對 `/tmp/p137-compare.EanY1xDu/`、manifest SHA-256 `c4ac2a7d1f2caf4f2e885dd75b54a799e0271146dcbbbdff167f5d96424c5407`，均核對。保留測試產物、歷史限制及後續正式門檻，未提交、推送、發行或操作正式服務。
+- P13.7：候選來源及 SHA 核對、候選設定與工作樹相容、隔離設定逐位元組復原、socket 狀態與 EOF 停止、doctor 缺參照 exit 2/configuration_error 修復後 exit 0/checks_passed、隔離版本切換、跨階段銜接 PASS，integration1.exit=0。14 份既有證據清單及 35 程式/測試來源 SHA 核對通過；兩案追蹤檔 diff check PASS。證據 `/tmp/p137.EMHeJgve/evidence/`，28 檔校驗，SHA256SUMS SHA-256 `89f455169b375bf04700e0607f20883a072667d236098f843c94d806383fbe65`（已核對）。Tunnel 同輪兩次建置一致，但與 P13.6 hash 不同，前輪產物已清理，跨階段可重現性尚未驗收；本輪保留比對副本。P12 原候選未變，P13 工作樹尚未產生新可發行候選。Toolkit 舊來源、跨平台、CI、Hosted Control Plane、正式服務/回退及完整產品驗收待辦；Production NO-GO。
+- P13.6：修正一般打包缺少 dist/diagnose.js；setup 提示 stdio 由 client 管理，不適用 socket status。新舊設定、重跑 already-present、同名衝突及 dry-run 保留通過，MCP initialize、35 工具列舉、無害請求及 EOF 正常停止通過。TypeScript PASS。 已整理 [P13 首次使用與修復](docs/p13-first-use.md)。隔離終態 socket 和 HOME/config 設定項均零。證據 `/tmp/p136.DBcMf8bt/evidence/`，SHA256SUMS SHA-256 `ed6999b147a043ab60e4f3f6ea254e2547ecbfda0ec4ce9c67c240a15199111c`（已核對）。跨平台、實際 MCP client 圖形介面、Hosted Control Plane、正式 tunnel 與完整產品驗收待辦，未操作正式服務或實際設定；Production NO-GO。
+- P13.5：`scripts/install.sh` 新增升／降版預檢、版本方向、獨立 SHA-256 校驗；隔離 0.7.1-preview.3 → preview.4 → preview.3。舊版 preview.3 只有歷史 SHA-256，缺 clean-commit 來源，普通回退預檢正確拒絕；僅沿用舊 P12 證據作隔離演練，不視為正式回退通過。 雙案正常升降版演練、錯誤版本方向/SHA/損壞產物/缺啟動 runtime/不相容設定拒絕及保留舊版通過。L7 受保護回退需既有正式獨立授權及來源證據，本輪未執行或修改交易機制。證據 `/tmp/p135.dmRwXX2k/evidence/`，SHA256SUMS SHA-256 `ce07a1b0e0b7d6ed78ff7037c986ea1a0ac49bccc0bb063f8a71d4c4ff89740d`（已核對）；保留原始失敗與修正日誌，最終 transition4.exit=0。正式服務切換、執行中作業遷移、跨平台及 L7 授權回退仍待驗收，Production NO-GO。
+- P13.4：新增 `diagnose` 離線入口，stdin 單筆 JSON metadata，輸出白名單摘要與可操作提示；六種背景執行狀態、UTC 時間與截斷資訊，不觸發原生依賴自動安裝。TypeScript 建置、3 項專項 PASS。 跨案合成關聯一致性、64 KiB 上限、超限/錯誤格式拒絕、敏感合成文字遮蔽、摘要 ≤512 bytes、CLI 離線系統呼叫檢查 PASS。穩定假名化識別仍需限制分享；不依時間推測真實對應。無實際設定/憑證/敏感日誌讀取、外部連線、遙測或正式服務操作。證據 `/tmp/p134.kL6IT60W/evidence/`，SHA256SUMS SHA-256 `4cb654da7d55dc0b8de8ac9b95e8566b93034faee2baec4bb4c0b297f6b50f33`（已核對）。真實端到端關聯、自動 request/execution 對應及跨平台仍待驗收，Production NO-GO。
+- P13.3：新增 `status --socket <PATH>` 使用既有 hello 協定唯讀探測，不啟動 PTY、不接管服務。`--mcp --require-new` 明確拒絕重複新啟動，保留原共用行為；stdio 由 client 管理，socket 由原啟動者管理。首輪 client.count 事件早於 hello 回覆，修正探測器後重測通過，隔離 socket 清理完成。TypeScript 檢查通過。 兩案隔離路徑預檢、狀態/就緒診斷、重複啟動拒絕、原服務保留、正常停止、自有測試程序故障後手動恢復及 socket 清理 PASS。證據 `/tmp/p133.3qc6skbu/evidence/`，SHA256SUMS SHA-256 `6a37ed6ea94375b5b16e1b3c8559936ba2723513016191079032a4f993bf7ce2`（已核對），保留失敗紀錄。沒有正式服務或持久化變更；跨平台、正式服務管理器及產品環境待驗收，Production NO-GO。
+- P13.2：JSON/TOML 結構預檢、同名自訂項目衝突拒絕、既有設定保留及備份、多 client 預檢、錯誤 CLI 選項拒絕、解析錯誤不輸出原文。CLI 優先於 TERMINAL_TOOLKIT_* 與預設值；`setup --dry-run --client gemini,codex`。TypeScript --noEmit PASS，隔離專項 4/4 PASS。首輪 HOME 測試方式錯誤導致指向主機既有設定路徑，ENOENT 未成功寫入；改為啟動時隔離 HOME 及路徑斷言後通過。 兩案 diff check PASS。證據 `/tmp/p13-2-evidence.DD4hzKLI/`，SHA256SUMS 已校驗，manifest SHA-256 `ecab0a23732d50cc9b6e5e21036fd7fcda9f20fc10059b39be9c448693f35f8d`；保留初次失敗紀錄。P13.1 原始同步測試未單獨存 log，本輪保留四支腳本的原有雜湊核對，非重跑證據。跨平台、真實使用者設定遷移、跨程序同步寫入與兩案執行期整合仍待驗收；Production NO-GO。
+- P13.1：新增 `scripts/install.sh` 及 `scripts/install-test.sh`，沿用既有 Preview 來源、SHA 驗證和不覆寫契約。Node.js ≥22.19.0、npm、make、C++ 編譯工具預檢；缺相依項目明確拒絕。實測 0.7.1-preview.4（0631ca0）。 既有 P12.4–P12.6 證據校驗、唯讀預檢、隔離乾淨安裝、版本確認、錯誤產物／平台拒絕、重跑保留原版本、正式安裝拒絕均 PASS。測試輸出 `PASS install and repeat protection`。入口 `./scripts/install.sh --help`；隔離 check/install 使用指定產物來源與新的輸出目錄。跨平台、遠端 CI、正式安裝/服務啟用維持待驗收，Production NO-GO。未提交、推送或觸發 CI。
+- 交接：Terminal Toolkit main 基線 4134086，Tunnel Client master 基線 0a37535；兩案本機路線圖及 P13 分析文件尚未提交。候選版本分別為 0.7.1-preview.4、0.0.24-preview.2，原始建置提交為 0631ca0、beed5fd；產物位於 /tmp/p12-4-0631ca0-beed5fd/，證據見 docs/evidence/p12-4 至 p12-6。不得將文件提交誤認為產物來源。
+- 開發約束：execute(timeout=10)，getExecution 非阻塞查詢，不重複啟動、不自行建立 worktree；保留無關未追蹤檔案。遠端 CI 暫緩，queued/skipped 不算 PASS；未解除的風險不視為接受。未另行授權不得觸發 CI、推送、發行或重啟正式服務。Production NO-GO。平台及服務管理器範圍於對應階段確認。
+
 - P12.6 Preview Operational Readiness: isolated operational smoke passed. Toolkit private socket startup, MCP initialization, tool listing and execute passed. Local Tunnel proxy loaded synthetic profiles, reported readiness and forwarded MCP for previous → current → previous pairs. No production activation was performed. Evidence [SHA256SUMS](docs/evidence/p12-6/SHA256SUMS); see [operations](docs/preview-operations.md). Remote CI remains DEFERRED. Production NO-GO.
 
 
@@ -14,8 +27,8 @@
 
 
 - MVP P9 Preview 提交前審查：已修正乾淨 Git 封存來源隔離、產物原子輸出、版本與鎖定檔綁定、精確產物清單及發行權限隔離。P8 的 61 筆證據與 18 檔已核對。
-- 等待兩專案 Atomic Commit 授權。提交後須從乾淨提交重建並驗收；Preview 草稿需受保護環境及同提交標籤。🔴 2 High、2 Moderate 風險尚未接受，Production NO-GO。
-- P9 證據位於 /tmp/mvp9.YiKmZdmc；未提交、推送、發行或重啟服務。
+- P9 提交及乾淨建置已由 P12.4 完成；Preview 草稿仍需受保護環境及與產物來源一致的標籤。🔴 2 High、2 Moderate 風險尚未接受，Production NO-GO。
+- P9 歷史證據位於 /tmp/mvp9.YiKmZdmc；當時尚未提交、推送、發行或重啟服務。
 
 - M6 local conditional closure: notification publisher and local wire-session
   fixtures pass; Go full and Race regressions pass. TypeScript Build and live stdio MCP now pass; hosted notification dispatch remains deferred.

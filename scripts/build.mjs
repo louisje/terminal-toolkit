@@ -35,6 +35,17 @@ await build({
   logLevel: "info",
 });
 
+// bootstrap.cjs loads this entry directly, before native dependency checks.
+await build({
+  entryPoints: ["src/diagnose.ts"],
+  outfile: "dist/diagnose.js",
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  logLevel: "silent",
+});
+
 await build({
   entryPoints: ["src/utils/shutdown.ts"],
   outfile: "dist/utils/shutdown.js",

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -49,39 +51,78 @@ function fileExists(p: string): boolean {
   try { return fs.statSync(p).isFile(); } catch { return false; }
 }
 
+function checkFile(p: string): boolean {
+  const stat = fs.lstatSync(p, { throwIfNoEntry: false });
+  if (stat && !stat.isFile()) throw new Error("Choose a regular MCP configuration file");
+  return !!stat;
+}
+
+function isTable(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
 function readJson(p: string): Record<string, unknown> {
-  if (!fileExists(p)) return {};
-  const text = fs.readFileSync(p, "utf8");
-  if (!text.trim()) return {};
+  if (!checkFile(p)) return {};
+  let data: unknown;
   try {
-    return JSON.parse(text);
-  } catch (err) {
-    throw new Error(`Failed to parse ${p} as JSON: ${(err as Error).message}`);
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(p));
+    data = text.trim() ? JSON.parse(text) : {};
+  } catch {
+    throw new Error("Check JSON syntax and UTF-8 encoding before running setup");
   }
+  if (!isTable(data)) throw new Error("Expected a JSON object at the configuration root");
+  return data;
 }
 
-function writeJsonAtomic(p: string, data: unknown): void {
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  if (fileExists(p)) fs.copyFileSync(p, `${p}.bak`);
-  const tmp = `${p}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
-  fs.renameSync(tmp, p);
-}
-
-function readToml(p: string): Record<string, any> {
+function readToml(p: string): Record<string, unknown> {
+  checkFile(p);
   return readBoundedToml(p);
 }
 
-function writeTomlAtomic(p: string, data: Record<string, any>): void {
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  if (fileExists(p)) fs.copyFileSync(p, `${p}.bak`);
-  const tmp = `${p}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, toml.stringify(data));
-  fs.renameSync(tmp, p);
+function serverTable(config: Record<string, unknown>, key: string): Record<string, unknown> {
+  const table = config[key];
+  if (table === undefined) return {};
+  if (!isTable(table)) throw new Error("Expected an object for " + key);
+  if (SERVER_NAME in table && !isTable(table[SERVER_NAME]))
+    throw new Error("Expected an object for the terminal-toolkit entry");
+  return table;
 }
 
-function shallowEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+// Only a matching command is managed by setup. Preserve user options and
+// never remove a different server that happens to share the same name.
+function matches(existing: unknown, desired: Record<string, unknown>): boolean {
+  if (existing === undefined) return false;
+  if (!isTable(existing) || "url" in existing ||
+      !Object.entries(desired).every(([key, value]) => isDeepStrictEqual(existing[key], value)))
+    throw new Error("Conflicting terminal-toolkit entry. Review its command and options before retrying");
+  return true;
+}
+
+function writeAtomic(p: string, text: string, validate?: (file: string) => void): void {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const tmp = p + ".tmp." + randomUUID();
+  const fd = fs.openSync(tmp, "wx", 0o600);
+  try {
+    try { fs.writeFileSync(fd, text); } finally { fs.closeSync(fd); }
+    validate?.(tmp);
+    if (checkFile(p)) {
+      const backup = p + ".bak";
+      const target = fs.existsSync(backup) ? backup + "." + randomUUID() : backup;
+      fs.copyFileSync(p, target, fs.constants.COPYFILE_EXCL);
+      fs.renameSync(tmp, p);
+    } else {
+      fs.linkSync(tmp, p);
+    }
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+function writeJsonAtomic(p: string, data: unknown): void {
+  writeAtomic(p, JSON.stringify(data, null, 2) + "\n");
+}
+
+function writeTomlAtomic(p: string, data: Record<string, unknown>): void {
+  writeAtomic(p, toml.stringify(data), readBoundedToml);
 }
 
 // Standard MCP server entry shape used by claude-code, claude-desktop, gemini, copilot.
@@ -103,25 +144,25 @@ const codex: ClientAdapter = {
   install(dryRun) {
     const p = this.configPath();
     const config = readToml(p);
-    const servers = (config.mcp_servers ?? {}) as Record<string, any>;
+    const servers = serverTable(config, "mcp_servers");
     const desired = { command: SERVER_COMMAND, args: [...SERVER_ARGS] };
     const existing = servers[SERVER_NAME];
-    if (existing && shallowEqual({ command: existing.command, args: existing.args }, desired)) {
+    if (matches(existing, desired)) {
       return { client: this.name, label: this.label, configPath: p, status: "already-present", detail: "entry already matches" };
     }
     if (dryRun) {
-      return { client: this.name, label: this.label, configPath: p, status: existing ? "would-update" : "would-install", detail: existing ? "would update existing entry" : "would add new entry" };
+      return { client: this.name, label: this.label, configPath: p, status: "would-install", detail: "would add new entry" };
     }
     servers[SERVER_NAME] = desired;
     config.mcp_servers = servers;
     writeTomlAtomic(p, config);
-    return { client: this.name, label: this.label, configPath: p, status: existing ? "updated" : "installed", detail: existing ? "updated existing entry" : "added new entry", restartHint: "restart codex to pick up the new server" };
+    return { client: this.name, label: this.label, configPath: p, status: "installed", detail: "added new entry", restartHint: "restart codex to pick up the new server" };
   },
   uninstall(dryRun) {
     const p = this.configPath();
     const config = readToml(p);
-    const servers = (config.mcp_servers ?? {}) as Record<string, any>;
-    if (!servers[SERVER_NAME]) {
+    const servers = serverTable(config, "mcp_servers");
+    if (!matches(servers[SERVER_NAME], standardEntry())) {
       return { client: this.name, label: this.label, configPath: p, status: "not-present", detail: "no entry to remove" };
     }
     if (dryRun) {
@@ -152,24 +193,24 @@ function makeMcpServersJsonAdapter(opts: {
     install(dryRun) {
       const p = opts.configPath();
       const config = readJson(p);
-      const servers = ((config.mcpServers ?? {}) as Record<string, unknown>);
+      const servers = serverTable(config, "mcpServers");
       const existing = servers[SERVER_NAME];
-      if (existing && shallowEqual(existing, desired)) {
+      if (matches(existing, desired)) {
         return { client: opts.name, label: opts.label, configPath: p, status: "already-present", detail: "entry already matches" };
       }
       if (dryRun) {
-        return { client: opts.name, label: opts.label, configPath: p, status: existing ? "would-update" : "would-install", detail: existing ? "would update existing entry" : "would add new entry" };
+        return { client: opts.name, label: opts.label, configPath: p, status: "would-install", detail: "would add new entry" };
       }
       servers[SERVER_NAME] = desired;
       config.mcpServers = servers;
       writeJsonAtomic(p, config);
-      return { client: opts.name, label: opts.label, configPath: p, status: existing ? "updated" : "installed", detail: existing ? "updated existing entry" : "added new entry", restartHint: opts.restartHint };
+      return { client: opts.name, label: opts.label, configPath: p, status: "installed", detail: "added new entry", restartHint: opts.restartHint };
     },
     uninstall(dryRun) {
       const p = opts.configPath();
       const config = readJson(p);
-      const servers = ((config.mcpServers ?? {}) as Record<string, unknown>);
-      if (!servers[SERVER_NAME]) {
+      const servers = serverTable(config, "mcpServers");
+      if (!matches(servers[SERVER_NAME], desired)) {
         return { client: opts.name, label: opts.label, configPath: p, status: "not-present", detail: "no entry to remove" };
       }
       if (dryRun) {
@@ -248,30 +289,30 @@ const opencode: ClientAdapter = {
   install(dryRun) {
     const p = this.configPath();
     const config = readJson(p);
-    const mcp = ((config.mcp ?? {}) as Record<string, unknown>);
+    const mcp = serverTable(config, "mcp");
     const desired = {
       type: "local",
       command: [SERVER_COMMAND, ...SERVER_ARGS],
       enabled: true,
     };
     const existing = mcp[SERVER_NAME];
-    if (existing && shallowEqual(existing, desired)) {
+    if (matches(existing, desired)) {
       return { client: this.name, label: this.label, configPath: p, status: "already-present", detail: "entry already matches" };
     }
     if (dryRun) {
-      return { client: this.name, label: this.label, configPath: p, status: existing ? "would-update" : "would-install", detail: existing ? "would update existing entry" : "would add new entry" };
+      return { client: this.name, label: this.label, configPath: p, status: "would-install", detail: "would add new entry" };
     }
     mcp[SERVER_NAME] = desired;
     config.mcp = mcp;
     if (!config.$schema) config.$schema = "https://opencode.ai/config.json";
     writeJsonAtomic(p, config);
-    return { client: this.name, label: this.label, configPath: p, status: existing ? "updated" : "installed", detail: existing ? "updated existing entry" : "added new entry", restartHint: "no restart needed" };
+    return { client: this.name, label: this.label, configPath: p, status: "installed", detail: "added new entry", restartHint: "no restart needed" };
   },
   uninstall(dryRun) {
     const p = this.configPath();
     const config = readJson(p);
-    const mcp = ((config.mcp ?? {}) as Record<string, unknown>);
-    if (!mcp[SERVER_NAME]) {
+    const mcp = serverTable(config, "mcp");
+    if (!matches(mcp[SERVER_NAME], { type: "local", command: [SERVER_COMMAND, ...SERVER_ARGS], enabled: true })) {
       return { client: this.name, label: this.label, configPath: p, status: "not-present", detail: "no entry to remove" };
     }
     if (dryRun) {

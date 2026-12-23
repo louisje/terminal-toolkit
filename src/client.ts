@@ -46,6 +46,7 @@ interface SocketResponse {
 }
 
 interface McpClientModeOptions {
+  requireNew?: boolean;
   experimentInitialize?: boolean;
   experimentToolsListChanged?: boolean;
   experimentMcpEvents?: boolean;
@@ -149,8 +150,16 @@ export async function startMcpClientMode(
     });
   }
 
-  async function establish(allowTakeover: boolean): Promise<net.Socket> {
-    try { return await connectToSocket(socketPath); }
+  async function establish(allowTakeover: boolean, requireNew = false): Promise<net.Socket> {
+    // Both the initial probe and the check under the existing claim must
+    // refuse a live listener when this launch requested its own server.
+    const existingServer = async () => {
+      const connected = await connectToSocket(socketPath);
+      if (!requireNew) return connected;
+      connected.destroy();
+      throw new Error("Socket already active. Check terminal-toolkit status, choose another --socket or omit --require-new to share.");
+    };
+    try { return await existingServer(); }
     catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (!allowTakeover || (code !== "ENOENT" && code !== "ECONNREFUSED" && code !== "ENOTSOCK")) throw error;
@@ -158,7 +167,7 @@ export async function startMcpClientMode(
       if (!releaseClaim) throw new Error("Socket ownership claim in progress");
       try {
         // Recheck under the claim, including the initial ENOENT case.
-        try { return await connectToSocket(socketPath); }
+        try { return await existingServer(); }
         catch (retryError) {
           const retryCode = (retryError as NodeJS.ErrnoException).code;
           if (retryCode !== "ENOENT" && retryCode !== "ECONNREFUSED" && retryCode !== "ENOTSOCK") throw retryError;
@@ -198,7 +207,7 @@ export async function startMcpClientMode(
           server.close();
           manager.dispose();
           // Another client may have won the bind race. Connect to that owner.
-          if ((startupError as NodeJS.ErrnoException).code === "EADDRINUSE") {
+          if (!requireNew && (startupError as NodeJS.ErrnoException).code === "EADDRINUSE") {
             return connectToSocket(socketPath);
           }
           throw startupError;
@@ -229,8 +238,9 @@ export async function startMcpClientMode(
     reconnecting = false;
   }
 
-  try { attachSocket(await establish(true)); }
+  try { attachSocket(await establish(true, options.requireNew)); }
   catch (error) {
+    if (options.requireNew) throw error;
     console.error("[terminal-toolkit] Initial socket unavailable; retrying:", error);
     void reconnect();
   }

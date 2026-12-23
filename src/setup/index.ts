@@ -67,6 +67,17 @@ export async function runSetup(opts: SetupOptions): Promise<number> {
   console.log(`${action} ${selected.length} tool${selected.length === 1 ? "" : "s"}${mode}:`);
   console.log();
 
+  // Inspect every selected client before applying the first change.
+  if (!opts.dryRun) {
+    for (const a of selected) {
+      try { opts.uninstall ? a.uninstall(true) : a.install(true); }
+      catch (err) {
+        console.error(a.label, err instanceof Error ? err.message : "Configuration check failed");
+        return 1;
+      }
+    }
+  }
+
   let exitCode = 0;
   for (const a of selected) {
     try {
@@ -86,10 +97,11 @@ export async function runSetup(opts: SetupOptions): Promise<number> {
   }
 
   console.log();
+  if (exitCode) return exitCode;
   if (opts.dryRun) {
     console.log("Re-run without --dry-run to apply changes.");
   } else if (!opts.uninstall) {
-    console.log(`MCP entry installed as "terminal-toolkit" with command: terminal-toolkit --headless`);
+    console.log("The MCP client launches terminal-toolkit --headless over stdio. Socket status does not apply to this mode.");
     console.log(`Make sure 'terminal-toolkit' is on PATH (or use 'npm install -g @ellery/terminal-toolkit').`);
   }
 

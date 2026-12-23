@@ -56,6 +56,22 @@ if (subcommand === "event" && subcommandArgs[1] === "emit") {
   console.log(JSON.stringify(result));
   process.exit(result.delivered === result.attempted && result.attempted > 0 ? 0 : 1);
 }
+if (subcommand === "diagnose") {
+  const { runDiagnosis } = await import("./diagnose.js");
+  await runDiagnosis(subcommandArgs.slice(1));
+  process.exit(process.exitCode ?? 0);
+}
+if (subcommand === "status") {
+  const [, flag, path] = subcommandArgs;
+  if (subcommandArgs.length !== 1 && !(subcommandArgs.length === 3 && flag === "--socket" && path && !path.startsWith("--"))) {
+    console.error("Usage: terminal-toolkit status [--socket PATH]");
+    process.exit(2);
+  }
+  const { socketStatus } = await import("./utils/socketStatus.js");
+  const status = await socketStatus(resolveSocketPath(path));
+  console.log(status.message);
+  process.exit(status.code);
+}
 if (subcommand === "setup") {
   const { runSetup } = await import("./setup/index.js");
   const setupOpts = { dryRun: false, uninstall: false, clients: undefined as string[] | undefined };
@@ -64,7 +80,15 @@ if (subcommand === "setup") {
     const n = subcommandArgs[i + 1];
     if (a === "--dry-run") setupOpts.dryRun = true;
     else if (a === "--uninstall") setupOpts.uninstall = true;
-    else if (a === "--client" && n) { setupOpts.clients = n.split(",").map((s) => s.trim()).filter(Boolean); i++; }
+    else if (a === "--client" && n && !n.startsWith("-") && !setupOpts.clients) {
+      const names = n.split(",").map((s) => s.trim());
+      if (names.some((name) => !name)) {
+        console.error("Specify a nonempty list of client names. See setup --help.");
+        process.exit(2);
+      }
+      setupOpts.clients = names;
+      i++;
+    }
     else if (a === "--help" || a === "-h") {
       console.log(`
 terminal-toolkit setup — install the terminal-toolkit MCP server entry into AI tool configs
@@ -85,6 +109,9 @@ Examples:
   terminal-toolkit setup --uninstall --client all
 `);
       process.exit(0);
+    } else {
+      console.error("Invalid setup option or missing client name. See setup --help.");
+      process.exit(2);
     }
   }
   process.exit(await runSetup(setupOpts));
@@ -108,6 +135,7 @@ const options: {
   maxDuration?: number;
   inactivityTimeout?: number;
   useMcp?: boolean;
+  requireNew?: boolean;
   experimentInitialize?: boolean;
   experimentToolsListChanged?: boolean;
   experimentMcpEvents?: boolean;
@@ -125,6 +153,9 @@ for (let i = 0; i < args.length; i++) {
   const next = args[i + 1];
 
   switch (arg) {
+    case "--require-new":
+      options.requireNew = true;
+      break;
     case "--mcp":
       options.useMcp = true;
       break;
@@ -273,6 +304,7 @@ for (let i = 0; i < args.length; i++) {
 terminal-toolkit v${version} - A headless terminal emulator exposed via MCP
 
 Usage: terminal-toolkit [options]
+       terminal-toolkit diagnose   Summarize one getExecution metadata record from stdin offline\n       terminal-toolkit status [--socket PATH]   Probe socket protocol only, without attaching or starting a server
        terminal-toolkit setup [options]   Install MCP entry into AI tool configs (run 'terminal-toolkit setup --help')
 
 Options:
@@ -292,6 +324,9 @@ Options:
   --extra-core-operators Deprecated no-op (list, grep, find enabled by default)
   --pi-extra-operators   Deprecated no-op (compatibility)
   --title <label>        Set the interactive terminal title when connecting as a client
+  --require-new          With --mcp, fail startup instead of sharing an existing socket.
+                         The launching client owns stdio. Close its stdin for a normal stop.
+                         Headless stdio sessions have no socket and are managed by their launcher.
   --headless             Run in headless mode (MCP server with embedded terminal, no TTY needed)
   --tmux [session]       Auto-connect to tmux (implies --headless; default target session: 0)
                          With --title: use session group and named window
@@ -397,6 +432,11 @@ if (options.tmux) {
 }
 
 async function main() {
+  if (options.requireNew && (!options.useMcp || options.headless)) {
+    console.error("--require-new requires --mcp without --headless or --tmux");
+    process.exitCode = 2;
+    return;
+  }
   if (options.sandbox && (options.useMcp || options.headless || !process.stdin.isTTY)) {
     console.error("[terminal-toolkit] --sandbox requires interactive terminal mode; MCP and headless execution are not sandboxed.");
     process.exitCode = 1;
@@ -408,7 +448,7 @@ async function main() {
   // --mcp uses the lazy socket-backed MCP mode: it claims the socket and
   // starts its PTY only when the first terminal tool is called.
   if (options.useMcp) {
-    await startMcpClientMode(socketPath, { experimentInitialize: options.experimentInitialize, experimentToolsListChanged: options.experimentToolsListChanged, experimentMcpEvents: options.experimentMcpEvents, title: options.title, piExtraOperators: options.piExtraOperators, codemode: options.codemode, skills: options.skills, shell: options.shell, cols: options.cols ?? getDefaultCols(), rows: options.rows ?? getDefaultRows(), login: options.login, maxSessions: options.maxSessions, sessionIdleTimeout: options.sessionIdleTimeout });
+    await startMcpClientMode(socketPath, { requireNew: options.requireNew, experimentInitialize: options.experimentInitialize, experimentToolsListChanged: options.experimentToolsListChanged, experimentMcpEvents: options.experimentMcpEvents, title: options.title, piExtraOperators: options.piExtraOperators, codemode: options.codemode, skills: options.skills, shell: options.shell, cols: options.cols ?? getDefaultCols(), rows: options.rows ?? getDefaultRows(), login: options.login, maxSessions: options.maxSessions, sessionIdleTimeout: options.sessionIdleTimeout });
     return;
   }
   const isInteractive = process.stdin.isTTY;

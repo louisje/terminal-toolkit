@@ -7,6 +7,14 @@ const path = require("node:path");
 
 const root = __dirname;
 const dist = path.join(root, "dist");
+// Offline diagnostics must not load the runtime or trigger native dependency installation.
+if (process.argv[2] === "diagnose") {
+  import("./dist/diagnose.js").then(({ runDiagnosis }) => runDiagnosis(process.argv.slice(3))).catch(() => {
+    console.error("Offline diagnostics unavailable. Check the local build.");
+    process.exitCode = 2;
+  });
+  return;
+}
 const entry = path.join(dist, "index.js");
 const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const required = manifest.dependencies?.["node-pty"];
