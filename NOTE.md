@@ -4,6 +4,14 @@
 
 ## In Progress
 
+- 2026-12-24 03:22（台北）：非阻塞式 MCP 第一輪本機 CLI／相容性回歸結案 PASS_LOCAL。Toolkit 正常 Skills MCP、分頁、輸出限制、diagnose、設定遷移與 socket lifecycle exit 0；配套 Tunnel `go test ./cmd/client -count=1` exit 0。兩案未發現需要修改的缺陷；本機選定測項非全套，跨平台、真實介面、正式交付仍待。Toolkit origin/main `3f08d153` 已核對；本輪新文件修改未提交推送，Production NO-GO。
+
+- 2026-12-24 03:20（台北）：配套 Tunnel Client 自身離線 diagnose、health、doctor 及 CLI 狀態合成專項全部通過，Go 測試 exit 0。兩案本機診斷專項結案，均無新增程式改動；正式候選、完整回歸、跨平台/實際服務驗收仍待，Production NO-GO。
+
+- 2026-12-24 03:17（台北）：非阻塞式 MCP 本機 diagnose／狀態呈現專項通過。以合成 metadata 驗證 starting、running、cancelling、completed、failed、cancelled 可區分、下一步提示一致、敏感合成命令／錯誤欄位／原始 ID 未輸出；describeSkill 16 KiB 輸出保護通過。相關 14 項測試、build、diff check PASS。未發現可重現缺陷，無新增程式修改；完整套件回歸與真實跨平台介面待驗。Production NO-GO。
+
+- 2026-12-24 03:14（台北）：Skills 分頁提交 `3f08d153ac262bdb72723f68c4e2ed1fc277cc3c`，正常推送 origin/main 並核對遠端 SHA，當時工作樹乾淨。Louis 指定接續非阻塞式 MCP 產品化；沿用 P12/P13 已完成驗收，先驗既有狀態、診斷、錯誤呈現及正常操作相容性。本機與跨平台未驗部分分開列示，Production NO-GO。
+
 - 2026-12-24 01:52（台北）：P13 收尾文件已推送（Toolkit `afde9fb`／Tunnel `ee847be`）；回歸主線 Skills 探索分頁。`searchSkills()` 支援 pageSize 1–100、offset、舊 limit 相容；UTF-8 頁面/單筆 12/4 KiB，超大項目列 omitted，共用 16 KiB 輸出保護。公開入口及輸出回歸 7/7、npm run build、diff check PASS；實際既有本機資料三筆只一頁，多頁合成測試通過。完整回歸及跨平台待驗，未提交推送；Tunnel 工作樹未改。 01:54 收尾：合成逐頁前進（含 omitted offset）無重複且正確終止，query/name、目錄排序、舊 limit、無效 offset/pageSize 與 16 KiB 保護核對通過；Skills、輸出限制、setup migration、socket lifecycle、diagnose 相關 7 項 exit 0，未跑外部服務／長測。收尾無額外原始碼修改。
 
 - **2026-12-24 01:40（台北）：P13 本機開發結案，PASS_LOCAL。** P13.0–P13.7 Linux arm64 隔離功能、固定來源獨立建置及本機封裝演練完成；12/23 已審查、原子提交並推送 Toolkit `e68719a`（main）、Tunnel `a4ea7ad`（master），遠端 SHA 核對一致。完整證據及限制見 [驗收與交付門檻](docs/p13-local-acceptance.md)。正式候選版本、外部平台／CI、實際產品環境驗收已轉入 ROADMAP 的 Release Readiness；不阻塞無關主線功能開發。未發行、未操作正式服務，Production NO-GO。
