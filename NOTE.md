@@ -4,6 +4,9 @@
 
 ## In Progress
 
+- P12.3 Preview integration: 0.7.1-preview.4 isolated offline staging and version smoke passed using the existing clean artifact. Hosted foreground and background tests passed within the limits of the recorded metadata. New staging script leaves the active service and profile unchanged. Evidence [SHA256SUMS](docs/evidence/p12-3/SHA256SUMS). Production NO-GO.
+
+
 - MVP P9 Preview 提交前審查：已修正乾淨 Git 封存來源隔離、產物原子輸出、版本與鎖定檔綁定、精確產物清單及發行權限隔離。P8 的 61 筆證據與 18 檔已核對。
 - 等待兩專案 Atomic Commit 授權。提交後須從乾淨提交重建並驗收；Preview 草稿需受保護環境及同提交標籤。🔴 2 High、2 Moderate 風險尚未接受，Production NO-GO。
 - P9 證據位於 /tmp/mvp9.YiKmZdmc；未提交、推送、發行或重啟服務。

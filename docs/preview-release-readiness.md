@@ -43,3 +43,19 @@ uses the protected preview-release environment. Configure and verify that
 environment and immutable tag rules before any release. No GitHub draft or
 publication has been exercised. Local fixtures do not establish a clean
 committed build; repeat the build after authorized commits.
+
+## P12.3 isolated staging
+
+Run `bash scripts/stage-preview.sh ARTIFACT_DIR FULL_COMMIT NEW_INSTALL_DIR`
+from a checkout containing the reviewed source commit. The destination must
+be new and outside the checkout. The script verifies the locked artifact,
+installs dependencies offline from the npm cache and checks the version.
+Node.js >=22.19 and native build prerequisites remain necessary. It does
+not change the active socket, profile or service. Keep the previous
+installation for rollback and authorize activation separately.
+
+The existing 0.7.1-preview.4 clean artifact passed isolated staging.
+Tunnel Client 0.0.24-preview.2 is the paired candidate and requires its
+own clean build. Verify source and artifact identity through a trusted
+channel. [P12.3 evidence](evidence/p12-3/SHA256SUMS) records the hosted
+trace limits and staging results. Production remains NO-GO.

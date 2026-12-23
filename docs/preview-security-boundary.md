@@ -23,3 +23,12 @@ Sandbox Runtime 0.0.32 retains Zod 3.25.76. The advisory GHSA-mrhx-c7xc-m3w5 con
 ## Verification
 
 See the current P1 evidence path in NOTE.md. Native Windows and macOS permission and Sandbox acceptance, clean-source packaging, upgrade and rollback remain separate gates. Production NO-GO.
+
+## Preview staging boundary
+
+The staging command accepts a reviewed source commit and a locked artifact.
+It checks provenance and checksums before extracting into a new directory,
+then installs from the local npm cache. npm lifecycle scripts may run during
+installation. Only stage artifacts and source from a trusted channel.
+Checksums do not authenticate the publisher. Staging does not switch the
+active service or socket. Production remains NO-GO.
