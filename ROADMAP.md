@@ -4,7 +4,7 @@
 
 ## Planned
 
-- [ ] P12.3: after authorization, rebuild the paired clean Preview artifacts and review release gates. Toolkit 0.7.1-preview.4 and Tunnel Client 0.0.24-preview.2 remain candidates. Production NO-GO.
+- [ ] P12 Preview release gates: review the clean candidate evidence and remaining dependency, platform and operational risks before any publication. Production NO-GO.
 
 
 ### MVP Release Readiness（已啟動）

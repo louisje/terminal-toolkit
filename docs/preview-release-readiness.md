@@ -59,3 +59,22 @@ Tunnel Client 0.0.24-preview.2 is the paired candidate and requires its
 own clean build. Verify source and artifact identity through a trusted
 channel. [P12.3 evidence](evidence/p12-3/SHA256SUMS) records the hosted
 trace limits and staging results. Production remains NO-GO.
+
+
+## P12.4 clean acceptance
+
+Clean source exports were built from Toolkit commit
+0631ca025842216dc4449a57ae179b0a5b7d2d29 and Tunnel commit
+beed5fdeb896c97df180ee9edb9b7299816edd1d. Provenance and SHA-256
+checks passed for 0.7.1-preview.4 and 0.0.24-preview.2 respectively.
+The subsequent evidence-only commits do not change these artifact identities.
+
+Isolated directory selection exercised Toolkit preview.3 → preview.4 → preview.3
+and Tunnel preview.1 → preview.2 → preview.1. Toolkit stdio initialize and
+tools/list passed on both versions. The older Toolkit archive was checked
+against its historical SHA-256 manifest; clean-commit provenance was unavailable
+for that baseline. Tunnel smoke checked executable versions. No production
+profile, service or installation was changed.
+
+See [P12.4 evidence](evidence/p12-4/SHA256SUMS). Publication, activation and
+remaining release gates require separate authorization. Production NO-GO.
