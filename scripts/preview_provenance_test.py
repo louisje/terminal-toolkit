@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("preview-provenance.py")
-VERSION = "0.7.1-preview.4"
+VERSION = "0.7.1-preview.5"
 SOURCE = "a" * 40
 TREE = "b" * 40
 

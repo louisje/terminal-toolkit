@@ -50,12 +50,15 @@
 | 主線產品品質 | Skills 分頁、既有診斷、CLI 相容性 | 本機專項 PASS；完整回歸及真實跨平台介面仍待 |
 | MVP Release Readiness | 正式候選來源、鎖檔/封裝、SBOM、簽署、CI 與真實產品驗收 | OPEN；正式上線尚未核准，Production NO-GO |
 
+使用文件：[首次使用、非阻塞式狀態判定與修復](docs/p13-first-use.md)。2026-12-24 已補充本機狀態解讀、逾時/取消、不確定結果與診斷遮蔽說明，完整本機回歸入口已執行：Toolkit 261 PASS／2 SKIP／0 FAIL（263 項，exit 0），Tunnel Go 全套及本機 E2E exit 0。Toolkit 兩項 SKIP 的名稱/條件待核對，不計 PASS。
+
 下一步順序：本機完整回歸與使用文件 → 固定候選及產物證據 → 支援平台原生安裝/遷移、CI 與實際產品環境驗收 → 風險審查與獨立發行核准。已通過的 P12/P13 不重複；保留序列化預設、現行權限、隔離及安全邊界。
 
 - [x] 沿用 P12 Preview 跨對話驗收（2026-12-23 使用者確認通過）及 P13 本機產品化證據，不重複已驗項目。
 - [x] 2026-12-24 03:17：既有 Toolkit diagnose 離線摘要六種狀態，下一步提示與敏感欄位遮蔽及輸出保護驗收通過；相關 Skills、輸出限制、diagnose、watchdog、socket lifecycle 14/14、build、diff check PASS。未發現可重現缺陷，沒有新增程式改動。
 - [x] 2026-12-24 03:22：既有正常 Skills MCP、分頁、輸出限制、diagnose、設定遷移及 socket lifecycle 本機相容性回歸 exit 0；未發現需修正缺陷。配套 Tunnel `go test ./cmd/client -count=1` 本機 CLI package exit 0。
-- [ ] 全套本機回歸、跨平台、實際使用者介面與其他產品環境驗收仍待；本機選定測項或合成 fixture 不等於正式環境驗收。
+- [x] 2026-12-24 07:25：Linux ARM64 全套本機 `npm test` exit 0，263 項中 261 PASS／2 SKIP／0 FAIL。Node v22.23.5；HEAD `e3950f2`。既有 diagnose/help 核對，無新程式修改。
+- [ ] 07:27 唯讀檢查既有報告 `/tmp/terminal-toolkit-full-test.log` 僅記 SKIP 總數，無逐項名稱；測試定義存在原有 POSIX/PATH 條件，但無法將本次兩項精確對應，不能算 PASS。無變更 skip policy 或 timeout；後續可補報告可觀測性。跨平台、實際使用者介面及其他產品環境驗收仍待，本機測試不等於正式環境驗收。
 - [ ] 正式候選、真實服務與跨平台驗收沿用 Release Readiness 門檻；Production NO-GO。
 
 ## Backlog
