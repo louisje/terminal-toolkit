@@ -46,3 +46,15 @@ terminal-toolkit setup --client gemini
 ## 驗收及限制
 
 空白 HOME、dry-run 不寫入、同名衝突拒絕、重跑不改設定、保留既有備份、正常打包診斷、本機 initialize 與工具列舉、無害請求與 EOF 正常停止通過。無殘留 socket 或設定項目。證據見 `/tmp/p136.DBcMf8bt/evidence/`，manifest SHA-256 `ed6999b147a043ab60e4f3f6ea254e2547ecbfda0ec4ce9c67c240a15199111c`。未操作正式服務或實際使用者設定。
+
+## 候選 sidecar 驗收限制
+
+Toolkit `scripts/check-preview-readiness.sh ARTIFACT_DIR FULL_COMMIT` exit 0，核驗 preview artifact/provenance；它沒有 sidecar 參數，repo 未提供 release-sidecar verifier。Toolkit payload SPDX 與 candidate archive/source SHA 在獨立 local evidence index 中關聯，未封裝為正式 release sidecar。
+
+Tunnel 的原候選 staging 只有 `SHA256SUMS`、`preview-provenance.json`、`tunnel-client-linux-arm64`，故 `scripts/verify_release_sbom.sh --flavor client --staged-dir PATH --sbom PATH` 曾以 exit 1 拒絕。其 allowlist 要求 `LICENSE`、`NOTICE`、`tunnel-client`（Windows 為 `.exe`）、sidecar stem 對應的 `*-licenses.txt`，及 client flavor 的 `cloudflared` 和 `cloudflared-manifest.json`。現已在 `/tmp/tunnel-client-preview3-release-shaped` 以候選 binary（SHA `8a96ae1937385243dbcad0a59fe04382a2c627a8629e2597e5a805a7f1e3c39a`）、來源 commit 20daec98 的 LICENSE/NOTICE/manifest、官方 license report builder、及既有 L6 cloudflared 2026.10.2 binary 組成本機 unsigned staging；cloudflared release commit/module sum/manifest 與 repo pin 核對一致，該既有 binary 的 project HEAD 為 e84eeb7，provenance 未簽署。官方 `generate_sbom.sh --flavor client` + `verify_release_sbom.sh` 正向 exit 0；隔離副本改動 tunnel-client 後負向 exit 1（SHA256 mismatch）。SBOM 為 `/tmp/tunnel-client-0.0.24-preview.3-linux-arm64.spdx.json`，SHA-256 `1fbdc1efdf5d66cce93e1c2bed3ca879753328bc30bab5ccd7bf0df5716c8358`。
+
+這只驗 release-shaped payload 的本機 SPDX/檔案完整性；沒有建立正式 archive 或把 sidecar 加入核准候選。簽署及外部來源信任、CI、其他平台及正式服務仍 DEFERRED；不得宣稱正式 release PASS。Evidence index：`/tmp/p15-local-candidate-evidence.json`，SHA-256 `22e53a91d83b234953c1395e96b8717aaeebc797561dd152ee877766d2f78164`。
+
+## 版本轉移 fixture 範圍
+
+官方 Tunnel `scripts/preview_transition_test.py` 的 OLD/NEW/TOOLKIT source 與 PINS 常數仍是 P12 值，但 `select()` 硬編碼 Toolkit preview.3/preview.5、Tunnel preview.1/preview.3 標籤，與 source/hash pins 不一致；目前 Tunnel preview.2、Toolkit preview.4 hash 僅符合 PINS["new"]，preview.3/preview.5 候選不符。fixture 未執行，不能宣稱 current transition PASS。已存的 `/tmp/p15-version-transition/result.json` 是隔離目錄 pointer/version rehearsal（SHA-256 `398acf33c45834c43f45853aa03558ac724e91642b40bf5f57edcfdfc127eb7f`），不驗證正式服務或設定遷移。Toolkit readiness 已通過，未重跑。
