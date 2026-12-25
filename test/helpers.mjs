@@ -1,5 +1,15 @@
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+
+// Keep Unix socket fixtures unchanged; use an isolated, deterministic named
+// pipe for the same temporary path on Windows, never the live default pipe.
+export function socketPathForTest(tempPath) {
+  if (process.platform !== "win32") return tempPath;
+  const key = createHash("sha256").update(resolve(tempPath).toLowerCase()).digest("hex").slice(0, 24);
+  return `\\\\.\\pipe\\terminal-toolkit-test-${process.pid}-${key}`;
+}
 
 /**
  * Spawn a node child with piped stdio and exit tracking. stdout/stderr are

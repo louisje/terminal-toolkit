@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { spawnNode, sleep, waitFor, initialize } from "./helpers.mjs";
+import { spawnNode, sleep, waitFor, initialize, socketPathForTest } from "./helpers.mjs";
 
 test("socket close just before stdin EOF still exits 0", async () => {
-  const sockPath = path.join(os.tmpdir(), `tmcp-test-${process.pid}-${Date.now()}.sock`);
+  const sockPath = socketPathForTest(path.join(os.tmpdir(), `tmcp-test-${process.pid}-${Date.now()}.sock`));
   let conn = null;
   const server = net.createServer((c) => (conn = c));
   await new Promise((resolve) => server.listen(sockPath, resolve));
@@ -36,7 +36,7 @@ test("socket close just before stdin EOF still exits 0", async () => {
 });
 
 test("socket close without a stdin EOF keeps MCP alive", async () => {
-  const sockPath = path.join(os.tmpdir(), `tmcp-test-solo-${process.pid}-${Date.now()}.sock`);
+  const sockPath = socketPathForTest(path.join(os.tmpdir(), `tmcp-test-solo-${process.pid}-${Date.now()}.sock`));
   let conn = null;
   const server = net.createServer((c) => (conn = c));
   await new Promise((resolve) => server.listen(sockPath, resolve));

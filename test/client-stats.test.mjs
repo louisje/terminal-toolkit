@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { socketPathForTest } from './helpers.mjs';
 
 test('socket MCP client owns tool statistics instead of forwarding getToolStat', {timeout: 15000}, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tt-client-stats-'));
-  const socketPath = join(dir, 'server.sock');
+  const socketPath = socketPathForTest(join(dir, 'server.sock'));
   const forwarded = [];
   const server = net.createServer(socket => {
     let buffer = '';

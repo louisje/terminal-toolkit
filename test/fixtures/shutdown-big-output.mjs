@@ -9,5 +9,9 @@ installStdioShutdownHandlers({ cleanup: () => {} });
 process.stdin.resume();
 
 const chunk = Buffer.alloc(5 * 1024 * 1024, 0x61); // 5MB of 'a'
+// On Windows, a pipe-backed process.stdout write can block synchronously
+// until the parent drains it. Signal immediately before the write there;
+// on POSIX, signal after the asynchronous write has been queued.
+if (process.platform === "win32") process.stderr.write("READY\n");
 process.stdout.write(chunk);
-process.stderr.write("READY\n");
+if (process.platform !== "win32") process.stderr.write("READY\n");

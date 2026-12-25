@@ -710,9 +710,12 @@ async function startInteractiveMode(socketPath: string): Promise<void> {
 
   // Only the server that successfully bound the socket may remove its path.
   // Checking inode prevents deleting a replacement socket owned by another process.
-  const ownedSocket = fs.statSync(socketPath);
+  // Windows named pipes are released by closing the listener; there is
+  // no filesystem inode to inspect or unlink. Keep the Unix ownership guard.
+  const ownedSocket = process.platform === "win32" ? undefined : fs.statSync(socketPath);
   let cleaned = false;
   function unlinkOwnedSocket() {
+    if (!ownedSocket) return;
     try {
       const current = fs.statSync(socketPath);
       if (current.dev === ownedSocket.dev && current.ino === ownedSocket.ino) {

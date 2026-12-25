@@ -7,14 +7,16 @@ import { connect } from 'node:net';
 import { once } from 'node:events';
 import { createToolProxyServer } from '../src/transport/socket.ts';
 import { TerminalManager } from '../src/terminal/index.js';
+import { socketPathForTest } from './helpers.mjs';
 
 test('socket proxy dispatches getToolStat', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tt-socket-stats-'));
-  const server = createToolProxyServer(join(dir, 'proxy.sock'), new TerminalManager());
+  const socketPath = socketPathForTest(join(dir, 'proxy.sock'));
+  const server = createToolProxyServer(socketPath, new TerminalManager());
   let socket;
   try {
     if (!server.listening) await once(server, 'listening');
-    socket = connect(join(dir, 'proxy.sock'));
+    socket = connect(socketPath);
     await once(socket, 'connect');
     const response = new Promise((resolve, reject) => {
       let buffer = '';

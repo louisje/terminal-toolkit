@@ -200,8 +200,12 @@ export async function startMcpClientMode(
           });
           ownedManager = manager;
           ownedServer = server;
-          const stat = fs.statSync(socketPath);
-          ownedSocketIdentity = { dev: stat.dev, ino: stat.ino };
+          if (process.platform !== "win32") {
+            const stat = fs.statSync(socketPath);
+            ownedSocketIdentity = { dev: stat.dev, ino: stat.ino };
+          }
+          // Windows named pipes have no filesystem identity; server.close()
+          // releases the listener without stat/unlink.
           return await connectToSocket(socketPath);
         } catch (startupError) {
           server.close();

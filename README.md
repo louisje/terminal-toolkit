@@ -572,6 +572,8 @@ Get a read-only summary of the Terminal Toolkit host and Primary Session without
 
 The response includes `system` (platform, distribution, kernel, architecture, WSL/MSYS2/Termux detection), `runtime` (Node/Bun, configured shell, user and paths), and `primarySession` (connection, mode, client count, and `lastInputAt` / `lastOutputAt`). Unknown PTY activity timestamps are `null`. The runtime working directory is the Toolkit process directory, not necessarily the shell's current directory.
 
+The `mcp` object reports `stdioForwardingMode` (`serialized`, `multiplexed`, or `unknown`) and `modeSource` (`request-metadata` or `unavailable`). Compatible Tunnel Client STDIO forwarding supplies the effective mode in request metadata; direct or older clients without the hint return `unknown`. This is a per-request diagnostic hint, not authenticated transport attestation or an authorization input. The value is not retained from previous requests.
+
 ### `listSessions`
 List all active sessions including the default. Reports configured limits.
 

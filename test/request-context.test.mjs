@@ -57,9 +57,20 @@ test("response deadline hint is parsed without inventing an OpenAI identity", ()
   assert.deepEqual(createRequestContext({ "terminal-toolkit/responseDeadline": { timeoutMs: 30000, remainingMs: -1 } }), {});
 });
 
+test("stdio forwarding hint preserves deadline and rejects unknown mode values", () => {
+  const deadline = { timeoutMs: 30000, remainingMs: 25000 };
+  for (const mode of ["serialized", "multiplexed"]) {
+    const context = createRequestContext({ "terminal-toolkit/stdioForwardingMode": mode, "terminal-toolkit/responseDeadline": deadline });
+    assert.equal(context.stdioForwardingMode, mode);
+    assert.equal(context.responseDeadline.timeoutMs, 30000);
+    assert.equal(context.provider, undefined);
+  }
+  for (const mode of [null, "unknown", "MULTIPLEXED", {}, 42]) assert.deepEqual(createRequestContext({ "terminal-toolkit/stdioForwardingMode": mode }), {});
+});
+
 test("request context stays isolated across concurrent asynchronous operations", async () => {
-  const a = createRequestContext({ "openai/session": "A" });
-  const b = createRequestContext({ "openai/session": "B" });
+  const a = createRequestContext({ "openai/session": "A", "terminal-toolkit/stdioForwardingMode": "serialized" });
+  const b = createRequestContext({ "openai/session": "B", "terminal-toolkit/stdioForwardingMode": "multiplexed" });
   const barrier = Promise.withResolvers();
   const first = requestContextStorage.run(a, async () => {
     await barrier.promise;

@@ -1,12 +1,16 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 
+export type StdioForwardingMode = "serialized" | "multiplexed";
+
 export interface RequestContext {
   provider?: "openai";
   organizationId?: string;
   subjectId?: string;
   conversationId?: string;
   localDeadlineAt?: number;
+  // Observational upstream hint, never an authorization input.
+  stdioForwardingMode?: StdioForwardingMode;
   responseDeadline?: { timeoutMs: number; deadlineAt: number; receivedAt: number; upstreamDeadline?: string };
 }
 
@@ -26,6 +30,8 @@ export function createRequestContext(meta: unknown): RequestContext {
   const organizationId = fingerprint("openai/organization", fields["openai/organization"]);
   const subjectId = fingerprint("openai/subject", fields["openai/subject"]);
   const conversationId = fingerprint("openai/session", fields["openai/session"]);
+  const rawMode = fields["terminal-toolkit/stdioForwardingMode"];
+  const stdioForwardingMode = rawMode === "serialized" || rawMode === "multiplexed" ? rawMode : undefined;
   const rawDeadline = fields["terminal-toolkit/responseDeadline"];
   let responseDeadline: RequestContext["responseDeadline"];
   if (rawDeadline && typeof rawDeadline === "object" && !Array.isArray(rawDeadline)) {
@@ -44,6 +50,6 @@ export function createRequestContext(meta: unknown): RequestContext {
         ...(typeof hint.deadline === "string" ? { upstreamDeadline: hint.deadline } : {}) };
     }
   }
-  if (!organizationId && !subjectId && !conversationId && !responseDeadline) return {};
-  return { ...(organizationId || subjectId || conversationId ? { provider: "openai" as const } : {}), ...(organizationId ? { organizationId } : {}), ...(subjectId ? { subjectId } : {}), ...(conversationId ? { conversationId } : {}), ...(responseDeadline ? { responseDeadline } : {}) };
+  if (!organizationId && !subjectId && !conversationId && !responseDeadline && !stdioForwardingMode) return {};
+  return { ...(organizationId || subjectId || conversationId ? { provider: "openai" as const } : {}), ...(organizationId ? { organizationId } : {}), ...(subjectId ? { subjectId } : {}), ...(conversationId ? { conversationId } : {}), ...(responseDeadline ? { responseDeadline } : {}), ...(stdioForwardingMode ? { stdioForwardingMode } : {}) };
 }

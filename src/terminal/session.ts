@@ -173,8 +173,9 @@ ${bannerCmd}
 `;
       this.rcFile = path.join(os.tmpdir(), `terminal-toolkit-bashrc-${process.pid}`);
       fs.writeFileSync(this.rcFile, bashrcContent);
-      env.TERMINAL_TOOLKIT_RCFILE = this.rcFile;
-      return { args: ["--rcfile", this.shellPath(this.rcFile)], env };
+      const shellRcFile = this.shellPath(this.rcFile);
+      env.TERMINAL_TOOLKIT_RCFILE = shellRcFile;
+      return { args: ["--rcfile", shellRcFile], env };
     }
 
     if (shellName === "zsh") {

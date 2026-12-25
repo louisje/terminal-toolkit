@@ -11,12 +11,21 @@ test("search timeout validation and pre-aborted signal", async () => {
   }
 });
 
-test("virtual grep timeout preserves matches and identifies empty partial results", async () => {
+test("virtual grep timeout preserves matches and identifies empty partial results", async t => {
+  // Expire at a controlled cooperative yield, not after a scheduling-dependent
+  // amount of wall-clock time. Keep the original timeout budgets.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const path = storeResult("needle\n" + "other\n".repeat(500000))!;
-  const result = await handleExtraOperatorTool("grep", {path, pattern:"needle", timeout:0.02});
+  const pending = handleExtraOperatorTool("grep", {path, pattern:"needle", timeout:0.02});
+  await new Promise<void>(resolve => setImmediate(resolve));
+  t.mock.timers.tick(20);
+  const result = await pending;
   assert.match(result.content[0].text, /needle/);
   assert.match(result.content[0].text, /timedOut=true incomplete=true/);
-  const empty = await handleExtraOperatorTool("grep", {path, pattern:"absent", timeout:0.001});
+  const emptyPending = handleExtraOperatorTool("grep", {path, pattern:"absent", timeout:0.001});
+  await new Promise<void>(resolve => setImmediate(resolve));
+  t.mock.timers.tick(1);
+  const empty = await emptyPending;
   assert.match(empty.content[0].text, /No results collected before timeout/);
   assert.match(empty.content[0].text, /timedOut=true incomplete=true/);
 });

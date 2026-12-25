@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawnNode, initialize, callTool, findResponse, waitFor } from "./helpers.mjs";
+import { spawnNode, initialize, callTool, findResponse, waitFor, socketPathForTest } from "./helpers.mjs";
 
 async function withMcp(codemode, fn) {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-lazy-"));
-  const socket = path.join(dir, "terminal.sock");
+  const socket = socketPathForTest(path.join(dir, "terminal.sock"));
   const args = ["dist/index.js", "--mcp", "--socket", socket, ...(codemode ? ["--codemode"] : [])];
   const first = spawnNode(args, { env: { HOME: dir, USERPROFILE: dir } });
   let second;
@@ -103,7 +103,7 @@ test("multiple concurrent default operations initialize only one session", async
 
 test("new owner starts after previous owner exits and releases socket", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-restart-"));
-  const socket = path.join(dir, "terminal.sock");
+  const socket = socketPathForTest(path.join(dir, "terminal.sock"));
   const args = ["dist/index.js", "--mcp", "--socket", socket];
   const first = spawnNode(args, { env: { HOME: dir, USERPROFILE: dir } });
   let next;
@@ -149,7 +149,7 @@ test("a regular file at the socket path is preserved and refused", async () => {
 
 test("attached MCP client takes over when its socket owner dies unexpectedly", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-owner-dies-"));
-  const socket = path.join(dir, "terminal.sock");
+  const socket = socketPathForTest(path.join(dir, "terminal.sock"));
   const args = ["dist/index.js", "--mcp", "--socket", socket];
   const owner = spawnNode(args, { env: { HOME: dir, USERPROFILE: dir } });
   let client;
@@ -174,7 +174,7 @@ test("attached MCP client takes over when its socket owner dies unexpectedly", a
 
 test("concurrent clients recover to one socket owner after server loss", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-race-recover-"));
-  const socket = path.join(dir, "terminal.sock");
+  const socket = socketPathForTest(path.join(dir, "terminal.sock"));
   const args = ["dist/index.js", "--mcp", "--socket", socket];
   const owner = spawnNode(args, { env: { HOME: dir, USERPROFILE: dir } });
   const clients = [];

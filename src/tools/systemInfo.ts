@@ -3,6 +3,7 @@ import os from "node:os";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { TerminalManager } from "../terminal/index.js";
+import { requestContextStorage } from "../requestContext.js";
 
 export const systemInfoTool = {
   name: "systemInfo",
@@ -37,7 +38,13 @@ export function getSystemInfo(manager: TerminalManager) {
   const shellPath = manager.getConfiguredShell();
   const sessions = manager.listSessions().sessions;
   const primary = sessions.find(session => session.isDefault) ?? null;
+  const reportedMode = requestContextStorage.getStore()?.stdioForwardingMode;
+  const stdioForwardingMode = reportedMode === "serialized" || reportedMode === "multiplexed" ? reportedMode : "unknown";
   return {
+    mcp: {
+      stdioForwardingMode,
+      modeSource: stdioForwardingMode === "unknown" ? "unavailable" : "request-metadata",
+    },
     system: {
       platform,
       distribution: linux?.name ?? (platform === "darwin" ? "macOS" : platform === "win32" ? "Windows" : os.type()),
