@@ -12,13 +12,13 @@
 
 ### W Windows AMD64 / MSYS2 原生驗收（已啟動）
 
-- [ ] W1 原生工具鏈、建置、跨平台 CLI/Runtime、搜尋與 VFS 專項，以及 Tunnel Windows build/回歸。Tunnel 原生 `go test -p 1 ./... -count=1` 完整回歸 exit 0（64 有測試 package OK／13 無測試檔／0 FAIL），Job Object 與 native compile PASS；保留原兩輪失敗證據。Toolkit 原完整 196 PASS/14 SKIP/53 FAIL；第二輪實際 npm test（逐檔 serial）已達 258 PASS/10 既有 SKIP/1 FAIL，唯一 timeout-warning-e2e 結束／取消回收仍待修正，原兩輪證據保留。W1 尚未結案，詳見 NOTE。
-  - [ ] W1-J1：Louis 核准的 Windows Go companion runner（[設計及接受條件](docs/windows-job-runner-design.md)），先 suspended create/Job assign/resume、不可 breakaway、kill-on-close 和樹/handle 空集合合成證明；assignment 失敗須在命令未執行前 fail closed。
+- [x] W1 原生工具鏈、CLI/Runtime、搜尋與 VFS、Windows build/回歸本機通過。Toolkit package-bound native npm 278 tests／268 PASS／10 existing SKIP／0 FAIL；Tunnel native Go 64 test packages PASS／13 no tests／0 FAIL，保存原先失敗證據。見 NOTE。
+  - [x] W1-J1：Louis 核准的 Windows Go companion runner（[設計及接受條件](docs/windows-job-runner-design.md)），先 suspended create/Job assign/resume、不可 breakaway、kill-on-close 和樹/handle 空集合合成證明；assignment 失敗須在命令未執行前 fail closed。
     - [x] 原生 source/ownership PoC 及私有 pipe endpoint 原生 14/14 PASS；此僅 native runner acceptance，不等於 Toolkit manager 整合或交付。
-  - [ ] W1-J2：隔離 control channel、stdin/stdout/stderr、exit code、取消／parent EOF／正常及異常結束；Tree-empty + collectors settle 才宣告成功，未確認按 failed/truncated 回報，不回退不受控 spawn。
+  - [x] W1-J2：隔離 control channel、stdin/stdout/stderr、exit code、取消／parent EOF／正常及異常結束；Tree-empty + collectors settle 才宣告成功，未確認按 failed/truncated 回報，不回退不受控 spawn。
   - [x] W1-J3：Windows execution manager 與 Go runner protocol lifecycle 已通過 W1 test-gated 及 W2 package-bound 完整原生回歸（278 tests／268 PASS／10 SKIP／0 FAIL）；正式發行仍待其他門檻。
   - [ ] W1-J4（USER_DEFERRED，非 Production blocker）：本輪 Go-only，保留共用 Windows Job Object backend contract 及未來 Toolkit profile 選擇設計（`go-companion` 預設、`node-addon` 待辦）。不宣稱後端可用或已驗；實作及 Node/Bun ABI、架構、載入、取消/輸出驗收另行進行，不靜默退回非受控 spawn。
-- [ ] W2 完整 Windows AMD64 回歸與原生三類 Tunnel 產物（full、runtime、runtime-cloudflared）及 Toolkit MCP 相容性；Toolkit 預建 Windows companion runner 隨候選交付（不要求終端使用者 Go），驗證 artifact 架構、版本、SHA、SBOM、離線建置/安裝及 missing/incompatible runner fail-closed；保留具名 SKIP 及未支援項。Toolkit AMD64 預建 runner、重建 SHA、package-bound missing/tamper rejection、offline install、production-mode MCP smoke、完整 regression 278/268/10/0 已本機驗收；剩 Tunnel 三類原生產物與後續跨產品驗收。
+- [x] W2 完整 Windows AMD64 回歸與原生三類 Tunnel 產物（full、runtime、runtime-cloudflared）及 Toolkit MCP 相容性；Toolkit 預建 Windows companion runner 隨候選交付（不要求終端使用者 Go），驗證 artifact 架構、版本、SHA、SBOM、離線建置/安裝及 missing/incompatible runner fail-closed；保留具名 SKIP 及未支援項。Toolkit AMD64 預建 runner、重建 SHA、package-bound missing/tamper rejection、offline install、production-mode MCP smoke、完整 regression 278/268/10/0 已本機驗收；Tunnel 三類原生 stage、companion/NOTICE/license/SPDX 及隔離 smoke 同樣本機通過；下一步 W3 隔離生命週期與升降版，不等同正式發行驗收。
 - [ ] W3 隔離的安裝、設定遷移、服務生命週期、升降版與復原驗收；現行正式 WinSW/Terminal Toolkit 連線不得受影響，無安全隔離條件即 DEFERRED。
 - [ ] W4 Windows AMD64 階段驗收證據、缺口與最終 Git 收尾。Louis 2026-12-25 23:54–23:59 明確指定 macOS、Windows ARM64、正式遠端 CI 為 USER_DEFERRED 待辦（未驗收、非 PASS），不阻礙本輪結案或 Production 判定；其餘 Production 門檻維持。macOS 待適合實機；正式 CI／Windows ARM64 待 Louis 確認 GitHub Actions 配額恢復後再驗證，不提前觸發。GitHub 官方標準 hosted runners 已提供 `windows-11-arm`／`windows-11-vs2026-arm`（公開／私人 repo 均列出），待確認 repo runner 可用性、原生 Go/Node/產物架構及適用測試，不能以 x64 模擬宣稱 ARM64 PASS。https://docs.github.com/en/actions/reference/runners/github-hosted-runners 。2027-01-01 配額重置後提醒 Louis，確認可用再執行 GitHub runner 原生驗收（macOS／Windows ARM64／正式 CI）。獨立正式 signer/trust、Hosted Control Plane 與正式發行仍各自待驗、另行核准。Production NO-GO。
 
