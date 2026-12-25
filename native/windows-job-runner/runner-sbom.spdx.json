@@ -1,0 +1,171 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "Terminal Toolkit Windows Job Object Runner 1.0.0",
+  "documentNamespace": "https://github.com/louisje/terminal-toolkit/spdx/windows-job-runner/1.0.0/0.7.0/win32-x64",
+  "creationInfo": {
+    "creators": [
+      "Tool: terminal-toolkit W2 packaging"
+    ],
+    "created": "2026-12-25T20:23:37Z"
+  },
+  "packages": [
+    {
+      "name": "tt-job-runner.exe",
+      "SPDXID": "SPDXRef-Runner",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": true,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b"
+        }
+      ],
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:generic/terminal-toolkit-windows-job-runner@1.0.0?arch=x64&platform=windows"
+        }
+      ]
+    },
+    {
+      "name": "golang.org/x/sys",
+      "SPDXID": "SPDXRef-GoXSys",
+      "versionInfo": "v0.49.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/golang.org/x/sys@v0.49.0"
+        }
+      ]
+    },
+    {
+      "name": "Go Toolchain",
+      "SPDXID": "SPDXRef-GoToolchain",
+      "versionInfo": "go1.27.4 windows/amd64",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/go@1.27.4"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "fileName": "native/windows-job-runner/main_windows.go",
+      "SPDXID": "SPDXRef-SourceMain",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "0438522bad3a8c5f9139b68a00c932e960f5e4dc470c7e7e565743fe86135793"
+        }
+      ],
+      "licenseConcluded": "MIT"
+    },
+    {
+      "fileName": "native/windows-job-runner/main_windows_test.go",
+      "SPDXID": "SPDXRef-SourceTest",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "eed42513b12aafdeb7c6179a2387876c646a6d34713ea0773d9a4b1534468fab"
+        }
+      ],
+      "licenseConcluded": "MIT"
+    },
+    {
+      "fileName": "native/windows-job-runner/go.mod",
+      "SPDXID": "SPDXRef-GoMod",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "51623d556cad26185726358f43e6025404c8ffeb2d7fcc86f28afc1bdfa7c353"
+        }
+      ],
+      "licenseConcluded": "MIT"
+    },
+    {
+      "fileName": "native/windows-job-runner/go.sum",
+      "SPDXID": "SPDXRef-GoSum",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "cde7b21c6627bd3cfc042453150e8eaf8b6c80aa2df25d96f48b038050945f03"
+        }
+      ],
+      "licenseConcluded": "MIT"
+    },
+    {
+      "fileName": "native/windows-job-runner/win32-x64/tt-job-runner.exe",
+      "SPDXID": "SPDXRef-RunnerBinary",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b"
+        }
+      ],
+      "licenseConcluded": "MIT"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Runner"
+    },
+    {
+      "spdxElementId": "SPDXRef-Runner",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-GoXSys"
+    },
+    {
+      "spdxElementId": "SPDXRef-GoToolchain",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Runner"
+    },
+    {
+      "spdxElementId": "SPDXRef-Runner",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-RunnerBinary"
+    },
+    {
+      "spdxElementId": "SPDXRef-Runner",
+      "relationshipType": "GENERATED_FROM",
+      "relatedSpdxElement": "SPDXRef-SourceMain"
+    },
+    {
+      "spdxElementId": "SPDXRef-SourceTest",
+      "relationshipType": "TEST_OF",
+      "relatedSpdxElement": "SPDXRef-Runner"
+    },
+    {
+      "spdxElementId": "SPDXRef-Runner",
+      "relationshipType": "GENERATED_FROM",
+      "relatedSpdxElement": "SPDXRef-GoMod"
+    },
+    {
+      "spdxElementId": "SPDXRef-Runner",
+      "relationshipType": "GENERATED_FROM",
+      "relatedSpdxElement": "SPDXRef-GoSum"
+    }
+  ]
+}

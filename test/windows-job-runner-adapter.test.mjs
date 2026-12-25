@@ -1,112 +1,185 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExecutionManager } from '../src/runtime/manager.ts';
 import { discoverRuntimes } from '../src/runtime/registry.ts';
+import { decodeWindowsJobStatusChunk, resolvePackagedWindowsJobRunner, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
 
-const runnerPath = process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER;
-if (process.platform === 'win32' && runnerPath) {
-  test('Go Job runner integration preserves argv, stdin, shell semantics and exit codes', { timeout: 30000 }, async () => {
-    const root = await mkdtemp(join(tmpdir(), 'tt-win-job-adapter-'));
-    const manager = new ExecutionManager(root, undefined, undefined, undefined, runnerPath);
+const expectedRunnerSha256 = '3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b';
+
+async function withVerifiedTestRunner(run) {
+  const root = await mkdtemp(join(tmpdir(), 'tt-win-job-test-runner-'));
+  try {
+    const packaged = resolvePackagedWindowsJobRunner();
+    const sourceBytes = await readFile(packaged);
+    assert.equal(createHash('sha256').update(sourceBytes).digest('hex'), expectedRunnerSha256);
+    const runnerPath = join(root, 'tt-job-runner.exe');
+    await copyFile(packaged, runnerPath);
+    const isolatedBytes = await readFile(runnerPath);
+    assert.equal(createHash('sha256').update(isolatedBytes).digest('hex'), expectedRunnerSha256);
+    await run(runnerPath, root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+if (process.platform === 'win32') {
+  test('packaged Windows AMD64 runner manifest and binary are verified', () => {
+    const packaged = resolvePackagedWindowsJobRunner();
+    assert.equal(packaged.toLowerCase(), join(process.cwd(), 'native', 'windows-job-runner', 'win32-x64', 'tt-job-runner.exe').toLowerCase());
+  });
+
+  test('package runner verifier rejects tampered manifest, binary, and package version', async () => {
+    const runner = resolvePackagedWindowsJobRunner();
+    const manifest = await readFile(join(process.cwd(), 'native/windows-job-runner/win32-x64/runner-manifest.json'));
+    const packageBytes = await readFile(join(process.cwd(), 'package.json'));
+    const binary = await readFile(runner);
+    assert.throws(() => verifyPackagedWindowsJobRunner(Buffer.concat([manifest, Buffer.from('x')]), packageBytes, binary), /manifest SHA256 mismatch/);
+    const corruptBinary = Buffer.from(binary);
+    corruptBinary[0] ^= 0xff;
+    assert.throws(() => verifyPackagedWindowsJobRunner(manifest, packageBytes, corruptBinary), /binary SHA256 mismatch/);
+    const wrongPackage = Buffer.from(JSON.stringify({ ...JSON.parse(packageBytes.toString('utf8')), version: '0.8.0' }));
+    assert.throws(() => verifyPackagedWindowsJobRunner(manifest, wrongPackage, binary), /metadata is incompatible/);
+  });
+
+  test('status decoder rejects malformed, duplicate, and trailing terminal frames', () => {
+    const terminal = Buffer.from(JSON.stringify({ type: 'terminal', status: 'normal_exit' }) + '\n');
+    const decoded = decodeWindowsJobStatusChunk(Buffer.alloc(0), terminal, false);
+    assert.equal(decoded.terminalSeen, true);
+    assert.equal(decoded.frames.length, 1);
+    assert.throws(() => decodeWindowsJobStatusChunk(Buffer.alloc(0), Buffer.concat([terminal, terminal]), false), /trailing status bytes/);
+    assert.throws(() => decodeWindowsJobStatusChunk(terminal, Buffer.from('x'), true), /bytes after terminal frame/);
+    assert.throws(() => decodeWindowsJobStatusChunk(Buffer.alloc(0), Buffer.from('{invalid}\n'), false), /JSON/);
+  });
+
+  test('production-style manager starts the package-bound runner', { timeout: 15000 }, async () => {
+    const root = await mkdtemp(join(tmpdir(), 'tt-win-job-packaged-'));
+    const manager = new ExecutionManager(root);
     try {
-      const source = [
-        "let input = '';",
-        "process.stdin.setEncoding('utf8');",
-        "process.stdin.on('data', chunk => input += chunk);",
-        "process.stdin.on('end', () => process.stdout.write(JSON.stringify({args:process.argv.slice(1),input})));",
-      ].join('');
-      const direct = await manager.start({
+      const execution = await manager.start({
         tool: 'execute',
         command: process.execPath,
-        args: ['-e', source, 'argument with spaces', 'quote"and-tail'],
+        args: ['-e', "process.stdout.write('packaged-runner-ok')"],
         cwd: process.cwd(),
-        input: 'source input: λ\nsecond line',
       });
-      await direct.ready;
-      await direct.done;
-      assert.equal(direct.info.status, 'completed', JSON.stringify(direct.info));
-      assert.equal(direct.info.exitCode, 0);
-      const directOutput = await readFile(join(direct.directory, 'stdout'), 'utf8');
-      assert.deepEqual(JSON.parse(directOutput), {
-        args: ['argument with spaces', 'quote"and-tail'],
-        input: 'source input: λ\nsecond line',
-      });
-
-      const cmd = process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe';
-      const shellText = 'echo alpha & echo beta';
-      const baseline = spawnSync(shellText, [], { shell: cmd, encoding: 'utf8', windowsHide: true });
-      assert.equal(baseline.status, 0, baseline.stderr);
-      const shell = await manager.start({ tool: 'execute', command: shellText, shell: cmd, cwd: process.cwd() });
-      await shell.ready;
-      await shell.done;
-      assert.equal(shell.info.status, 'completed', JSON.stringify(shell.info));
-      const shellOutput = await readFile(join(shell.directory, 'stdout'), 'utf8');
-      assert.equal(shellOutput.trim(), baseline.stdout.trim());
-
-      for (const exitCode of [125, 130]) {
-        const normalExit = await manager.start({
-          tool: 'execute', command: cmd, args: ['/d', '/c', 'exit', String(exitCode)], cwd: process.cwd(),
-        });
-        await normalExit.ready;
-        await normalExit.done;
-        assert.equal(normalExit.info.status, 'failed');
-        assert.equal(normalExit.info.exitCode, exitCode, JSON.stringify(normalExit.info));
-        assert.notEqual(normalExit.info.status, 'cancelled');
-      }
+      await execution.ready;
+      await execution.done;
+      assert.equal(execution.info.status, 'completed', JSON.stringify(execution.info));
+      assert.equal(await readFile(join(execution.directory, 'stdout'), 'utf8'), 'packaged-runner-ok');
     } finally {
       await manager.shutdown();
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  test('Go Job runner integration preserves argv, stdin, shell semantics and exit codes', { timeout: 30000 }, async () => {
+    await withVerifiedTestRunner(async runnerPath => {
+      const root = await mkdtemp(join(tmpdir(), 'tt-win-job-adapter-'));
+      const manager = new ExecutionManager(root, undefined, undefined, undefined, runnerPath);
+      try {
+        const source = [
+          "let input = '';",
+          "process.stdin.setEncoding('utf8');",
+          "process.stdin.on('data', chunk => input += chunk);",
+          "process.stdin.on('end', () => process.stdout.write(JSON.stringify({args:process.argv.slice(1),input})));",
+        ].join('');
+        const direct = await manager.start({
+          tool: 'execute',
+          command: process.execPath,
+          args: ['-e', source, 'argument with spaces', 'quote"and-tail'],
+          cwd: process.cwd(),
+          input: 'source input: λ\nsecond line',
+        });
+        await direct.ready;
+        await direct.done;
+        assert.equal(direct.info.status, 'completed', JSON.stringify(direct.info));
+        assert.equal(direct.info.exitCode, 0);
+        const directOutput = await readFile(join(direct.directory, 'stdout'), 'utf8');
+        assert.deepEqual(JSON.parse(directOutput), {
+          args: ['argument with spaces', 'quote"and-tail'],
+          input: 'source input: λ\nsecond line',
+        });
+
+        const cmd = process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe';
+        const shellText = 'echo alpha & echo beta';
+        const baseline = spawnSync(shellText, [], { shell: cmd, encoding: 'utf8', windowsHide: true });
+        assert.equal(baseline.status, 0, baseline.stderr);
+        const shell = await manager.start({ tool: 'execute', command: shellText, shell: cmd, cwd: process.cwd() });
+        await shell.ready;
+        await shell.done;
+        assert.equal(shell.info.status, 'completed', JSON.stringify(shell.info));
+        const shellOutput = await readFile(join(shell.directory, 'stdout'), 'utf8');
+        assert.equal(shellOutput.trim(), baseline.stdout.trim());
+
+        for (const exitCode of [125, 130]) {
+          const normalExit = await manager.start({
+            tool: 'execute', command: cmd, args: ['/d', '/c', 'exit', String(exitCode)], cwd: process.cwd(),
+          });
+          await normalExit.ready;
+          await normalExit.done;
+          assert.equal(normalExit.info.status, 'failed');
+          assert.equal(normalExit.info.exitCode, exitCode, JSON.stringify(normalExit.info));
+          assert.notEqual(normalExit.info.status, 'cancelled');
+        }
+      } finally {
+        await manager.shutdown();
+        await rm(root, { recursive: true, force: true });
+      }
+    });
   });
 
   test('registered MSYS shell cancellation stops its delayed side effect', { timeout: 15000 }, async () => {
     const shell = discoverRuntimes().info.runtimes.find(value => value.toLowerCase().endsWith('bash.exe'));
     assert.ok(shell, `requires registered MSYS Bash; runtime info=${JSON.stringify(discoverRuntimes().info)}`);
-    const root = await mkdtemp(join(tmpdir(), 'tt-win-job-shell-cancel-'));
-    const manager = new ExecutionManager(root, undefined, undefined, undefined, runnerPath);
-    const started = join(root, 'started');
-    const marker = join(root, 'should-not-exist');
-    const quote = value => "'" + value.split(String.fromCharCode(92)).join('/') + "'";
-    try {
-      const code = `touch ${quote(started)}; sleep 2; touch ${quote(marker)}`;
-      const execution = await manager.start({ tool: 'execute', command: shell, args: ['-c', code], cwd: process.cwd() });
-      await execution.ready;
-      const deadline = Date.now() + 3000;
-      while (!existsSync(started) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
-      assert.equal(existsSync(started), true, JSON.stringify(execution.info));
-      execution.cancel();
-      await execution.done;
-      assert.equal(execution.info.status, 'cancelled', JSON.stringify(execution.info));
-      assert.equal(existsSync(marker), false, 'cancelled Bash child must not perform delayed side effect');
-    } finally {
-      await manager.shutdown();
-      await rm(root, { recursive: true, force: true });
-    }
+    await withVerifiedTestRunner(async runnerPath => {
+      const root = await mkdtemp(join(tmpdir(), 'tt-win-job-shell-cancel-'));
+      const manager = new ExecutionManager(root, undefined, undefined, undefined, runnerPath);
+      const started = join(root, 'started');
+      const marker = join(root, 'should-not-exist');
+      const quote = value => "'" + value.split(String.fromCharCode(92)).join('/') + "'";
+      try {
+        const code = `touch ${quote(started)}; sleep 2; touch ${quote(marker)}`;
+        const execution = await manager.start({ tool: 'execute', command: shell, args: ['-c', code], cwd: process.cwd() });
+        await execution.ready;
+        const deadline = Date.now() + 3000;
+        while (!existsSync(started) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(existsSync(started), true, JSON.stringify(execution.info));
+        execution.cancel();
+        await execution.done;
+        assert.equal(execution.info.status, 'cancelled', JSON.stringify(execution.info));
+        assert.equal(existsSync(marker), false, 'cancelled Bash child must not perform delayed side effect');
+      } finally {
+        await manager.shutdown();
+        await rm(root, { recursive: true, force: true });
+      }
+    });
   });
 
   test('missing Go runner fails before payload execution without unmanaged fallback', { timeout: 10000 }, async () => {
-    const root = await mkdtemp(join(tmpdir(), 'tt-win-job-missing-'));
-    const manager = new ExecutionManager(root, undefined, undefined, undefined, runnerPath + '.missing');
-    const marker = join(root, 'payload-ran');
-    try {
-      const execution = await manager.start({
-        tool: 'execute',
-        command: process.execPath,
-        args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran')`],
-        cwd: process.cwd(),
-      });
-      await assert.rejects(execution.ready);
-      await execution.done;
-      assert.equal(execution.info.status, 'failed');
-      await assert.rejects(stat(marker), { code: 'ENOENT' });
-    } finally {
-      await manager.shutdown();
-      await rm(root, { recursive: true, force: true });
-    }
+    await withVerifiedTestRunner(async (runnerPath, root) => {
+      const state = join(root, 'state');
+      const manager = new ExecutionManager(state, undefined, undefined, undefined, runnerPath + '.missing');
+      const marker = join(root, 'payload-ran');
+      try {
+        const execution = await manager.start({
+          tool: 'execute',
+          command: process.execPath,
+          args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran')`],
+          cwd: process.cwd(),
+        });
+        await assert.rejects(execution.ready);
+        await execution.done;
+        assert.equal(execution.info.status, 'failed');
+        await assert.rejects(stat(marker), { code: 'ENOENT' });
+      } finally {
+        await manager.shutdown();
+        await rm(state, { recursive: true, force: true });
+      }
+    });
   });
 }

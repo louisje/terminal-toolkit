@@ -1,6 +1,6 @@
-# Windows process-tree runner (experimental source)
+# Windows AMD64 process-tree runner
 
-This is an isolated Windows AMD64 runner source spike. It is not wired into Toolkit, profile configuration, packaging, or release.
+The Go companion runner is integrated with Toolkit's Windows AMD64 execution backend and package candidate. This is a pre-release candidate; it is not signed or released. Toolkit users do not need Go installed. POSIX execution does not use this runner.
 
 ## Runner contract
 
@@ -31,6 +31,25 @@ The self-contained tests build and invoke the real runner entrypoint. They cover
 
 The earlier disposable `D:/msys64/tmp/tt-job-object-proof-a1c742/proof2.go` proof remains separate evidence for assignment rejection before Resume and marker absence; it is not rerun by this test suite.
 
+## Rebuild and package input
+
+The checked-in module source and pinned `go.mod`/`go.sum` can rebuild the runner with Go 1.27.4. To reproduce the current binary without overwriting the package candidate, build to a temporary path from this directory:
+
+```sh
+GOOS=windows GOARCH=amd64 CGO_ENABLED=1 GOAMD64=v1 GOTOOLCHAIN=local GOPROXY=off \
+  go build -trimpath -buildvcs=false -ldflags='-s -w' \
+  -o /tmp/tt-job-runner-rebuilt.exe .
+sha256sum win32-x64/tt-job-runner.exe /tmp/tt-job-runner-rebuilt.exe
+```
+
+Both hashes must match the `sha256` in `win32-x64/runner-manifest.json`. The validated W2 candidate was 3,073,536 bytes, PE AMD64 (`0x8664`), built with Go 1.27.4 and `golang.org/x/sys v0.49.0`.
+
+`npm prepare` runs the Toolkit build, which verifies the runner, manifest, pinned manifest digest, source hashes, SBOM and package version, then copies the prebuilt runner into `dist/native`. It does not invoke Go. A source checkout therefore needs the reviewed prebuilt input at `win32-x64/tt-job-runner.exe`; a clean checkout without that file cannot build the Windows package. Do not silently omit it or fall back to unmanaged process spawning. Ordinary Toolkit users do not install Go.
+
+When updating the Toolkit version, update the manifest `toolkitVersion`, the manifest SHA pin in `src/runtime/windowsJobRunner.ts`, and the SBOM namespace/version data together. When runner source, dependencies or build flags change, rebuild to a temporary path, update runner and source hashes in the manifest and SBOM, then run `npm run build`, package and installed-package smoke checks. The build fails closed when these values disagree.
+
 ## Integration boundary
 
-Toolkit still needs a parent adapter that generates the run ID, launches the runner directly with its PID, opens the three runner-created private pipes, sends cancellation, streams payload bytes, consumes status independently from output, and applies the existing execution deadline. Packaging must provide a reviewed Windows AMD64 runner or build from pinned source/toolchain/dependencies. A missing or incompatible selected runner must fail before payload execution; no fallback to unmanaged spawn. W1-J3 integration and complete Toolkit regression, W2 packaging/provenance/SBOM/install acceptance, and W3 service/update isolation remain unverified. Node-API, Windows ARM64, macOS, formal remote CI, signing, and hosted control-plane acceptance remain deferred.
+W2 provides the Windows AMD64 Go backend and package-bound resolution. The backend is selected only when the packaged runner passes platform, architecture, version and digest checks. Missing or incompatible runner files fail before payload execution; there is no unmanaged fallback. The source-level adapter tests cover package resolution, tampering, malformed status frames, argv/stdin, shell semantics, exit codes, cancellation and missing-runner behavior.
+
+The complete Windows AMD64 regression passed (278 tests, 268 passed, 10 existing skips, zero failures). The exact reviewed prebuilt source input is included with its manifest and SBOM; the package remains an unsigned, unreleased candidate. Windows ARM64, macOS, formal remote CI, signing, hosted control-plane acceptance and the optional Node-API backend remain deferred.

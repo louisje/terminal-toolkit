@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { killProcessTree, runtimeDiagnostic } from "./processTree.js";
-import { spawnWindowsJobRunner, type WindowsJobRunnerSession, type WindowsJobTerminal } from "./windowsJobRunner.js";
+import { resolvePackagedWindowsJobRunner, spawnWindowsJobRunner, type WindowsJobRunnerSession, type WindowsJobTerminal } from "./windowsJobRunner.js";
 import { markInstance, reclaimStaleInstances } from "./retention.js";
 import { ExecutionOutput, DEFAULT_OUTPUT_LIMIT } from "./output.js";
 import { homedir } from "node:os";
@@ -237,9 +237,16 @@ export class ExecutionManager {
       });
       if (this.closing) throw new Error("Execution manager is shutting down");
       signal?.throwIfAborted();
-      if (process.platform === "win32" && this.testWindowsJobRunnerPath) {
-        runtimeDiagnostic("execution.backend.selected", { executionId: id, backend: "windows-go-job-object" });
-        windowsRunner = spawnWindowsJobRunner(this.testWindowsJobRunnerPath, {
+      if (process.platform === "win32") {
+        let runnerPath: string;
+        if (this.testWindowsJobRunnerPath !== undefined) {
+          if (process.env.NODE_ENV !== "test") throw new Error("Windows Job Object runner test override requires NODE_ENV=test");
+          runnerPath = this.testWindowsJobRunnerPath;
+        } else {
+          runnerPath = resolvePackagedWindowsJobRunner();
+        }
+        runtimeDiagnostic("execution.backend.selected", { executionId: id, backend: "windows-go-job-object", testOverride: this.testWindowsJobRunnerPath ? 1 : 0 });
+        windowsRunner = spawnWindowsJobRunner(runnerPath, {
           command: options.command, args: options.args, shell: options.shell, cwd: options.cwd, input: options.input,
           env: process.env,
         });
@@ -254,7 +261,7 @@ export class ExecutionManager {
         });
       } else {
         child = spawn(options.command, options.args ?? [], { cwd: options.cwd, shell: options.shell,
-          detached: process.platform !== "win32", windowsHide: true,
+          detached: true, windowsHide: true,
           stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
       }
       const capture = (name: "stdout" | "stderr", stream: NonNullable<ChildProcess["stdout"]>) =>

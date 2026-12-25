@@ -27,7 +27,13 @@
     "LICENSE",
     "logo.png",
     "sandbox-permissions.png",
-    "tsconfig.json"
+    "tsconfig.json",
+    "native/windows-job-runner/main_windows.go",
+    "native/windows-job-runner/main_windows_test.go",
+    "native/windows-job-runner/go.mod",
+    "native/windows-job-runner/go.sum",
+    "native/windows-job-runner/runner-sbom.spdx.json",
+    "native/windows-job-runner/win32-x64/runner-manifest.json"
   ],
   "scripts": {
     "build": "tsc --emitDeclarationOnly && node scripts/build.mjs",

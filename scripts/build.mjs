@@ -9,7 +9,8 @@
 // they remain external and must exist in node_modules at runtime.
 
 import { build } from "esbuild";
-import { chmod, copyFile } from "fs/promises";
+import { createHash } from "node:crypto";
+import { chmod, copyFile, mkdir, readFile } from "fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 const require = createRequire(import.meta.url);
@@ -60,3 +61,61 @@ await build({ entryPoints: ["src/codemode-worker.ts"], outfile: "dist/codemode-w
 const wasmPath = join(dirname(require.resolve("quickjs-wasi/package.json")), "quickjs.wasm");
 await copyFile(wasmPath, "dist/quickjs.wasm");
 await chmod("dist/index.js", 0o755);
+
+// Copy the reviewed Windows AMD64 companion runner into the package output.
+// The source manifest pins the binary and Go source inputs; runtime code also
+// pins the manifest digest before it will spawn the executable.
+const runnerSourceRoot = "native/windows-job-runner";
+const runnerSourceDir = join(runnerSourceRoot, "win32-x64");
+const runnerManifestBytes = await readFile(join(runnerSourceDir, "runner-manifest.json"));
+const runnerManifest = JSON.parse(runnerManifestBytes.toString("utf8"));
+const packageInfo = JSON.parse(await readFile("package.json", "utf8"));
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const runnerBytes = await readFile(join(runnerSourceDir, "tt-job-runner.exe"));
+const sourceFiles = {
+  "main_windows.go": join(runnerSourceRoot, "main_windows.go"),
+  "main_windows_test.go": join(runnerSourceRoot, "main_windows_test.go"),
+  "go.mod": join(runnerSourceRoot, "go.mod"),
+  "go.sum": join(runnerSourceRoot, "go.sum"),
+};
+if (runnerManifest.schemaVersion !== 1 || runnerManifest.platform !== "win32" ||
+    runnerManifest.arch !== "x64" || runnerManifest.runnerVersion !== "1.0.0" ||
+    runnerManifest.protocolVersion !== 1 || runnerManifest.toolkitVersion !== packageInfo.version ||
+    runnerManifest.goVersion !== "go1.27.4" || runnerManifest.build?.environment?.GOOS !== "windows" ||
+    runnerManifest.build?.environment?.GOARCH !== "amd64" || runnerManifest.build?.environment?.CGO_ENABLED !== "1" ||
+    runnerManifest.build?.environment?.GOAMD64 !== "v1" || runnerManifest.build?.environment?.GOTOOLCHAIN !== "local" ||
+    runnerManifest.build?.environment?.GOPROXY !== "off" || runnerManifest.file !== "tt-job-runner.exe" ||
+    runnerManifest.sha256 !== sha256(runnerBytes)) {
+  throw new Error("Windows Job Object runner package manifest is incompatible or its binary hash does not match");
+}
+for (const [name, file] of Object.entries(sourceFiles)) {
+  if (runnerManifest.sourceFiles?.[name] !== sha256(await readFile(file))) {
+    throw new Error(`Windows Job Object runner source hash mismatch: ${name}`);
+  }
+}
+const runnerSbomPath = join(runnerSourceRoot, "runner-sbom.spdx.json");
+const runnerSbom = JSON.parse(await readFile(runnerSbomPath, "utf8"));
+const runnerSbomPackage = runnerSbom.packages?.find(pkg => pkg.name === "tt-job-runner.exe");
+const dependencyVersion = runnerManifest.build.dependency.split("@").at(-1);
+const dependencySbomPackage = runnerSbom.packages?.find(pkg => pkg.name === "golang.org/x/sys");
+const toolchainSbomPackage = runnerSbom.packages?.find(pkg => pkg.name === "Go Toolchain");
+const expectedSbomNamespace = `https://github.com/louisje/terminal-toolkit/spdx/windows-job-runner/${runnerManifest.runnerVersion}/${packageInfo.version}/win32-x64`;
+if (runnerSbom.documentNamespace !== expectedSbomNamespace ||
+    runnerSbomPackage?.versionInfo !== runnerManifest.runnerVersion ||
+    !runnerSbomPackage.checksums?.some(checksum => checksum.algorithm === "SHA256" && checksum.checksumValue === runnerManifest.sha256) ||
+    dependencySbomPackage?.versionInfo !== dependencyVersion ||
+    toolchainSbomPackage?.versionInfo !== `${runnerManifest.goVersion} windows/amd64`) {
+  throw new Error("Windows Job Object runner SBOM metadata or checksums do not match the package manifest");
+}
+for (const [name, file] of Object.entries(sourceFiles)) {
+  const sourceHash = runnerManifest.sourceFiles[name];
+  const sbomFile = runnerSbom.files?.find(candidate => candidate.fileName === `${runnerSourceRoot}/${name}`);
+  if (!sbomFile?.checksums?.some(checksum => checksum.algorithm === "SHA256" && checksum.checksumValue === sourceHash)) {
+    throw new Error(`Windows Job Object runner SBOM source hash mismatch: ${name}`);
+  }
+}
+const runnerOutputDir = join("dist", "native", "windows-job-runner", "win32-x64");
+await mkdir(runnerOutputDir, { recursive: true });
+await copyFile(join(runnerSourceDir, "tt-job-runner.exe"), join(runnerOutputDir, "tt-job-runner.exe"));
+await copyFile(join(runnerSourceDir, "runner-manifest.json"), join(runnerOutputDir, "runner-manifest.json"));
+await copyFile(runnerSbomPath, join("dist", "native", "windows-job-runner", "runner-sbom.spdx.json"));

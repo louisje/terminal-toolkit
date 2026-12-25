@@ -27,6 +27,7 @@ const (
 	cleanupGrace   = 2 * time.Second
 	startupGrace   = 5 * time.Second
 	controlVersion = 1
+	runnerVersion  = "1.0.0"
 )
 
 type accounting struct {
@@ -37,14 +38,15 @@ type accounting struct {
 type frame struct {
 	Type           string `json:"type"`
 	Version        int    `json:"version,omitempty"`
+	RunnerVersion  string `json:"runnerVersion,omitempty"`
 	Command        string `json:"command,omitempty"`
 	Status         string `json:"status,omitempty"`
-	ExitCode       int    `json:"exitCode,omitempty"`
-	TreeEmpty      bool   `json:"treeEmpty,omitempty"`
-	DirectSignaled bool   `json:"directSignaled,omitempty"`
-	StdoutDrained  bool   `json:"stdoutDrained,omitempty"`
-	StderrDrained  bool   `json:"stderrDrained,omitempty"`
-	Truncated      bool   `json:"truncated,omitempty"`
+	ExitCode       int    `json:"exitCode"`
+	TreeEmpty      bool   `json:"treeEmpty"`
+	DirectSignaled bool   `json:"directSignaled"`
+	StdoutDrained  bool   `json:"stdoutDrained"`
+	StderrDrained  bool   `json:"stderrDrained"`
+	Truncated      bool   `json:"truncated"`
 	Error          string `json:"error,omitempty"`
 }
 
@@ -149,7 +151,7 @@ func run(args []string) result {
 		_ = writeFrame(frame{Type: "terminal", Status: r.Status, Error: err.Error()})
 		return r
 	}
-	if err := writeFrame(frame{Type: "ready", Version: controlVersion}); err != nil {
+	if err := writeFrame(frame{Type: "ready", Version: controlVersion, RunnerVersion: runnerVersion}); err != nil {
 		return fail(fmt.Errorf("write ready frame: %w", err))
 	}
 	if err := windows.SetHandleInformation(stdinHandle, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT); err != nil {

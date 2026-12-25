@@ -21,6 +21,7 @@ function makePluginFixture() {
     for (const file of ['index.js', 'codemode-worker.js', 'quickjs.wasm']) {
       cpSync(join(root, 'dist', file), join(dir, 'dist', file));
     }
+    cpSync(join(root, 'dist', 'native'), join(dir, 'dist', 'native'), { recursive: true });
     cpSync(join(root, 'bootstrap.cjs'), join(dir, 'bootstrap.cjs'));
     cpSync(join(root, 'skills'), join(dir, 'skills'), { recursive: true });
     const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -80,8 +81,8 @@ async function withIsolatedPluginClient(run) {
 
 test('Windows Go runner exposes runner stderr and terminal status for an isolated payload', async () => {
   if (process.platform !== 'win32') return;
-  const runnerPath = process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER;
-  assert.ok(runnerPath, 'test must inject the verified Windows Go runner');
+  const runnerPath = process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER ??
+    join(root, 'dist', 'native', 'windows-job-runner', 'win32-x64', 'tt-job-runner.exe');
   const dir = mkdtempSync(join(tmpdir(), 'tt-job-runner-diagnostic-'));
   const launch = discoverRuntimes().launch('printf plugin-ok');
   const session = spawnWindowsJobRunner(runnerPath, { ...launch, cwd: dir, env: process.env });
@@ -138,6 +139,6 @@ test('Claude plugin codemode bridges tools.execute through an isolated owner', {
     });
     assert.equal(result.isError, false, JSON.stringify({ result, stderr: getStderr() }));
     assert.equal(result.content[0].text, 'plugin-ok');
-    if (runnerPath) assert.match(getStderr(), /windows-go-job-object/, 'expected explicit injected Go runner backend');
+    if (process.platform === 'win32') assert.match(getStderr(), /windows-go-job-object/, 'expected package-bound Go runner backend');
   });
 });

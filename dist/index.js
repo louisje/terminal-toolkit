@@ -61537,16 +61537,59 @@ var init_processTree = __esm({
 
 // src/runtime/windowsJobRunner.ts
 import { spawn as spawn4 } from "node:child_process";
-import { randomBytes as randomBytes6 } from "node:crypto";
+import { createHash as createHash3, randomBytes as randomBytes6 } from "node:crypto";
+import { readFileSync as readFileSync4 } from "node:fs";
 import { createConnection } from "node:net";
+import { fileURLToPath as fileURLToPath9 } from "node:url";
 import path24 from "node:path";
+function verifyPackagedWindowsJobRunner(manifestBytes, packageBytes, runnerBytes) {
+  const manifestHash = createHash3("sha256").update(manifestBytes).digest("hex");
+  if (manifestHash !== expectedManifestSha256) throw new Error("Packaged Windows Job Object runner manifest SHA256 mismatch");
+  let manifest;
+  let packageInfo;
+  try {
+    manifest = JSON.parse(manifestBytes.toString("utf8"));
+    packageInfo = JSON.parse(packageBytes.toString("utf8"));
+  } catch {
+    throw new Error("Packaged Windows Job Object runner metadata is invalid JSON");
+  }
+  if (manifest.schemaVersion !== 1 || manifest.platform !== "win32" || manifest.arch !== "x64" || manifest.runnerVersion !== expectedRunnerVersion || manifest.protocolVersion !== protocolVersion || manifest.toolkitVersion !== packageInfo.version || manifest.file !== "tt-job-runner.exe" || !/^[a-f0-9]{64}$/.test(manifest.sha256) || typeof manifest.goVersion !== "string") {
+    throw new Error("Packaged Windows Job Object runner metadata is incompatible");
+  }
+  const runnerHash = createHash3("sha256").update(runnerBytes).digest("hex");
+  if (runnerHash !== manifest.sha256) throw new Error("Packaged Windows Job Object runner binary SHA256 mismatch");
+}
+function resolvePackagedWindowsJobRunner() {
+  if (process.platform !== "win32" || process.arch !== "x64") {
+    throw new Error(`Windows Job Object runner is unavailable for ${process.platform}/${process.arch}`);
+  }
+  const moduleDirectory = path24.dirname(fileURLToPath9(import.meta.url));
+  const sourceModule = path24.basename(moduleDirectory) === "runtime" && path24.basename(path24.dirname(moduleDirectory)) === "src";
+  const outputModule = path24.basename(moduleDirectory) === "dist";
+  if (!sourceModule && !outputModule) throw new Error("Windows Job Object runner must be resolved from the Toolkit package module");
+  const packageDirectory = sourceModule ? path24.resolve(moduleDirectory, "..", "..") : path24.dirname(moduleDirectory);
+  const assetDirectory = sourceModule ? path24.join(packageDirectory, "native") : path24.join(moduleDirectory, "native");
+  const manifestPath = path24.join(assetDirectory, "windows-job-runner", "win32-x64", "runner-manifest.json");
+  const runnerPath = path24.join(assetDirectory, "windows-job-runner", "win32-x64", "tt-job-runner.exe");
+  try {
+    verifyPackagedWindowsJobRunner(
+      readFileSync4(manifestPath),
+      readFileSync4(path24.join(packageDirectory, "package.json")),
+      readFileSync4(runnerPath)
+    );
+  } catch (error62) {
+    if (error62 instanceof Error && error62.message.startsWith("Packaged Windows Job Object runner")) throw error62;
+    throw new Error(`Packaged Windows Job Object runner files are missing or unreadable: ${error62 instanceof Error ? error62.message : String(error62)}`);
+  }
+  return runnerPath;
+}
 function commandForRunner(options2) {
   if (options2.shell === void 0) return { command: options2.command, args: options2.args ?? [] };
   const shell = options2.shell;
   if (!path24.win32.isAbsolute(shell)) throw new Error("Windows shell executable must be an absolute path");
   return { command: shell, args: ["/d", "/s", "/c", [options2.command, ...options2.args ?? []].join(" ")] };
 }
-function connectPipe(name, deadline, sockets) {
+function connectPipe(name, deadline, sockets, signal) {
   return new Promise((resolve6, reject) => {
     let settled = false;
     let retryTimer;
@@ -61554,8 +61597,12 @@ function connectPipe(name, deadline, sockets) {
       if (settled) return;
       settled = true;
       if (retryTimer) clearTimeout(retryTimer);
+      signal.removeEventListener("abort", onAbort);
       reject(error62);
     };
+    const onAbort = () => fail(new Error("Windows job runner pipe connection aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) return onAbort();
     const attempt = () => {
       if (settled) return;
       if (Date.now() >= deadline) return fail(new Error("Windows job runner pipe connection deadline exceeded"));
@@ -61567,6 +61614,7 @@ function connectPipe(name, deadline, sockets) {
           return;
         }
         settled = true;
+        signal.removeEventListener("abort", onAbort);
         if (retryTimer) clearTimeout(retryTimer);
         resolve6(socket);
       });
@@ -61587,6 +61635,28 @@ function object3(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Windows job runner status frame");
   return value;
 }
+function decodeWindowsJobStatusChunk(previous, chunk, terminalSeen) {
+  if (terminalSeen && chunk.length > 0) throw new Error("Windows job runner sent bytes after terminal frame");
+  const buffer = Buffer.concat([previous, chunk]);
+  if (buffer.length > maxStatusFrameBytes && !buffer.includes(10)) throw new Error("Windows job runner status frame too large");
+  const frames = [];
+  let next2 = buffer;
+  let sawTerminal = terminalSeen;
+  for (; ; ) {
+    const newline = next2.indexOf(10);
+    if (newline < 0) break;
+    if (newline > maxStatusFrameBytes) throw new Error("Windows job runner status frame too large");
+    const frame = object3(JSON.parse(next2.subarray(0, newline).toString("utf8")));
+    next2 = next2.subarray(newline + 1);
+    frames.push(frame);
+    if (frame.type === "terminal") {
+      sawTerminal = true;
+      if (next2.length !== 0) throw new Error("Windows job runner sent trailing status bytes after terminal frame");
+      break;
+    }
+  }
+  return { buffer: next2, frames, terminalSeen: sawTerminal };
+}
 function spawnWindowsJobRunner(runnerPath, options2) {
   if (process.platform !== "win32") throw new Error("Windows job runner is only available on Windows");
   if (!path24.win32.isAbsolute(runnerPath)) throw new Error("Windows job runner path must be absolute");
@@ -61606,7 +61676,10 @@ function spawnWindowsJobRunner(runnerPath, options2) {
   let input2;
   let cancelRequested = false;
   let readySeen = false;
+  let payloadStarted = false;
   let terminalSeen = false;
+  let terminalFrame;
+  let failed = false;
   let buffer = Buffer.alloc(0);
   let failProtocol;
   let readyTimer;
@@ -61627,6 +61700,12 @@ function spawnWindowsJobRunner(runnerPath, options2) {
   });
   void terminal.catch(() => {
   });
+  const sockets = /* @__PURE__ */ new Set();
+  const connectController = new AbortController();
+  const closeSockets = () => {
+    for (const socket of sockets) socket.destroy();
+    sockets.clear();
+  };
   const sendCancel = () => {
     if (!control || control.destroyed) return;
     control.write(JSON.stringify({ type: "cancel", version: protocolVersion }) + "\n", (error62) => {
@@ -61634,43 +61713,42 @@ function spawnWindowsJobRunner(runnerPath, options2) {
     });
   };
   const abort = () => {
+    if (terminalSeen) return;
+    connectController.abort();
+    closeSockets();
     if (child.exitCode !== null || child.signalCode !== null) return;
     child.kill();
   };
   failProtocol = (error62) => {
+    if (failed) return;
+    failed = true;
+    connectController.abort();
     if (readyTimer !== void 0) clearTimeout(readyTimer);
     if (cancellationTimer !== void 0) clearTimeout(cancellationTimer);
     readyReject(error62);
     terminalReject(error62);
-    abort();
+    closeSockets();
+    if (child.exitCode === null && child.signalCode === null) child.kill();
   };
   child.once("error", (error62) => failProtocol?.(new Error(`Unable to start Windows job runner: ${error62.message}`)));
   child.once("close", (code, signal) => {
     if (!terminalSeen) failProtocol?.(new Error(`Windows job runner exited without verified terminal status (code=${code}, signal=${signal ?? "none"})`));
   });
   readyTimer = setTimeout(() => failProtocol?.(new Error("Windows job runner ready deadline exceeded")), startupLimitMs);
-  const sockets = /* @__PURE__ */ new Set();
   const readySetup = (async () => {
     const deadline = Date.now() + startupLimitMs;
     try {
-      const connected = await Promise.all(names.map((name) => connectPipe(name, deadline, sockets)));
+      const connected = await Promise.all(names.map((name) => connectPipe(name, deadline, sockets, connectController.signal)));
       [control, status, input2] = connected;
+      for (const socket of connected) socket.once("close", () => sockets.delete(socket));
       status.on("data", (chunk) => {
         try {
-          buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
-          if (buffer.length > maxStatusFrameBytes && !buffer.includes(10)) throw new Error("Windows job runner status frame too large");
-          for (; ; ) {
-            const newline = buffer.indexOf(10);
-            if (newline < 0) break;
-            if (newline > maxStatusFrameBytes) throw new Error("Windows job runner status frame too large");
-            const line = buffer.subarray(0, newline).toString("utf8");
-            buffer = buffer.subarray(newline + 1);
-            const frame = object3(JSON.parse(line));
+          const decoded = decodeWindowsJobStatusChunk(buffer, Buffer.from(chunk), terminalSeen);
+          buffer = decoded.buffer;
+          for (const frame of decoded.frames) {
             if (!readySeen) {
-              if (frame.type !== "ready" || frame.version !== protocolVersion) throw new Error("Windows job runner sent invalid ready frame");
+              if (frame.type !== "ready" || frame.version !== protocolVersion || frame.runnerVersion !== expectedRunnerVersion) throw new Error("Windows job runner sent invalid or incompatible ready frame");
               readySeen = true;
-              if (readyTimer !== void 0) clearTimeout(readyTimer);
-              readyResolve();
               if (cancelRequested) sendCancel();
               if (input2 && !input2.destroyed) {
                 if (options2.input === void 0) input2.end();
@@ -61678,14 +61756,28 @@ function spawnWindowsJobRunner(runnerPath, options2) {
               }
               continue;
             }
-            if (frame.type === "phase" && typeof frame.command === "string" && !terminalSeen) continue;
+            if (frame.type === "phase" && typeof frame.command === "string" && !terminalSeen) {
+              if (frame.command === "process_resumed" && !payloadStarted) {
+                payloadStarted = true;
+                if (readyTimer !== void 0) clearTimeout(readyTimer);
+                readyResolve();
+              }
+              continue;
+            }
             if (frame.type !== "terminal" || terminalSeen) throw new Error("Windows job runner sent invalid or duplicate terminal frame");
-            if (!["normal_exit", "cancelled", "failed"].includes(String(frame.status)) || frame.exitCode !== void 0 && !Number.isInteger(frame.exitCode) || [frame.treeEmpty, frame.directSignaled, frame.stdoutDrained, frame.stderrDrained, frame.truncated].some((value) => value !== void 0 && typeof value !== "boolean")) {
+            const validStatus = ["normal_exit", "cancelled", "failed"].includes(String(frame.status));
+            const evidence = [frame.treeEmpty, frame.directSignaled, frame.stdoutDrained, frame.stderrDrained, frame.truncated];
+            if (!validStatus || (frame.status === "failed" ? typeof frame.error !== "string" || frame.error.length === 0 : !Number.isInteger(frame.exitCode) || evidence.some((value) => typeof value !== "boolean"))) {
               throw new Error("Windows job runner terminal frame is incomplete");
             }
             terminalSeen = true;
-            if (cancellationTimer !== void 0) clearTimeout(cancellationTimer);
-            terminalResolve({
+            if (readyTimer !== void 0) clearTimeout(readyTimer);
+            if (!payloadStarted) {
+              if (frame.status === "failed") readyReject(new Error(typeof frame.error === "string" ? frame.error : "Windows job runner failed before payload start"));
+              else throw new Error("Windows job runner completed before payload start was verified");
+            }
+            if (buffer.length !== 0) throw new Error("Windows job runner sent trailing status bytes after terminal frame");
+            terminalFrame = {
               type: "terminal",
               status: frame.status,
               exitCode: frame.exitCode === void 0 ? 0 : frame.exitCode,
@@ -61695,14 +61787,21 @@ function spawnWindowsJobRunner(runnerPath, options2) {
               stderrDrained: frame.stderrDrained === true,
               truncated: frame.truncated === true,
               error: typeof frame.error === "string" ? frame.error : void 0
-            });
+            };
+            return;
           }
         } catch (error62) {
           failProtocol?.(error62 instanceof Error ? error62 : new Error(String(error62)));
         }
       });
       status.on("end", () => {
-        if (!terminalSeen) failProtocol?.(new Error("Windows job runner status pipe closed before terminal status"));
+        if (buffer.length !== 0) return failProtocol?.(new Error("Windows job runner status pipe ended with a partial status frame"));
+        if (!terminalSeen || !terminalFrame) return failProtocol?.(new Error("Windows job runner status pipe closed before terminal status"));
+        if (cancellationTimer !== void 0) clearTimeout(cancellationTimer);
+        terminalResolve(terminalFrame);
+        control?.end();
+        input2?.destroy();
+        closeSockets();
       });
       status.on("error", (error62) => failProtocol?.(new Error(`Windows job runner status pipe error: ${error62.message}`)));
       control.on("error", (error62) => {
@@ -61712,14 +61811,12 @@ function spawnWindowsJobRunner(runnerPath, options2) {
       });
     } catch (error62) {
       const failure2 = error62 instanceof Error ? error62 : new Error(String(error62));
-      readyReject(failure2);
-      terminalReject(failure2);
-      for (const socket of sockets) socket.destroy();
-      abort();
+      failProtocol?.(failure2);
     }
   })();
   void readySetup;
   const cancel = () => {
+    if (failed || terminalSeen) return;
     cancelRequested = true;
     if (readySeen) sendCancel();
     if (cancellationTimer === void 0) {
@@ -61728,7 +61825,7 @@ function spawnWindowsJobRunner(runnerPath, options2) {
   };
   return { child, ready, terminal, cancel, abort };
 }
-var protocolVersion, startupLimitMs, cancellationLimitMs, maxStatusFrameBytes;
+var protocolVersion, startupLimitMs, cancellationLimitMs, maxStatusFrameBytes, expectedRunnerVersion, expectedManifestSha256;
 var init_windowsJobRunner = __esm({
   "src/runtime/windowsJobRunner.ts"() {
     "use strict";
@@ -61736,6 +61833,8 @@ var init_windowsJobRunner = __esm({
     startupLimitMs = 5e3;
     cancellationLimitMs = 1e4;
     maxStatusFrameBytes = 64 * 1024;
+    expectedRunnerVersion = "1.0.0";
+    expectedManifestSha256 = "438e461eb886fa88ce5cd65606f8cc256de9e4906e8ca8337ad2e59ad11b5c76";
   }
 });
 
@@ -62065,9 +62164,16 @@ var init_manager = __esm({
           });
           if (this.closing) throw new Error("Execution manager is shutting down");
           signal?.throwIfAborted();
-          if (process.platform === "win32" && this.testWindowsJobRunnerPath) {
-            runtimeDiagnostic("execution.backend.selected", { executionId: id2, backend: "windows-go-job-object" });
-            windowsRunner = spawnWindowsJobRunner(this.testWindowsJobRunnerPath, {
+          if (process.platform === "win32") {
+            let runnerPath;
+            if (this.testWindowsJobRunnerPath !== void 0) {
+              if (process.env.NODE_ENV !== "test") throw new Error("Windows Job Object runner test override requires NODE_ENV=test");
+              runnerPath = this.testWindowsJobRunnerPath;
+            } else {
+              runnerPath = resolvePackagedWindowsJobRunner();
+            }
+            runtimeDiagnostic("execution.backend.selected", { executionId: id2, backend: "windows-go-job-object", testOverride: this.testWindowsJobRunnerPath ? 1 : 0 });
+            windowsRunner = spawnWindowsJobRunner(runnerPath, {
               command: options2.command,
               args: options2.args,
               shell: options2.shell,
@@ -62088,7 +62194,7 @@ var init_manager = __esm({
             child = spawn5(options2.command, options2.args ?? [], {
               cwd: options2.cwd,
               shell: options2.shell,
-              detached: process.platform !== "win32",
+              detached: true,
               windowsHide: true,
               stdio: [options2.input === void 0 ? "ignore" : "pipe", "pipe", "pipe"]
             });
@@ -64217,9 +64323,9 @@ __export(diagnose_exports, {
   executionSummary: () => executionSummary,
   runDiagnosis: () => runDiagnosis
 });
-import { createHash as createHash3 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 function fingerprint2(kind, value) {
-  return createHash3("sha256").update(kind + ":" + value).digest("hex").slice(0, 24);
+  return createHash4("sha256").update(kind + ":" + value).digest("hex").slice(0, 24);
 }
 function timestamp(value) {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 253402300799999)
@@ -73689,7 +73795,7 @@ SOURCE: /[\s\S]+/
 init_definitions();
 init_deadline();
 init_requestContext();
-import { fileURLToPath as fileURLToPath9 } from "node:url";
+import { fileURLToPath as fileURLToPath10 } from "node:url";
 
 // src/tools/namespaceGuidance.ts
 var namespaceRegistryGuidance = {
@@ -73838,7 +73944,7 @@ async function runCodemodeWithDispatch(args2, definitions, dispatch, signal, ski
     timeoutMs,
     tools,
     globals,
-    wasm: loadQuickJSWasm(fileURLToPath9(new URL("./quickjs.wasm", import.meta.url))),
+    wasm: loadQuickJSWasm(fileURLToPath10(new URL("./quickjs.wasm", import.meta.url))),
     workerUrl: new URL("./codemode-worker.js", import.meta.url)
   });
   try {
@@ -77485,7 +77591,7 @@ function decodeSandboxedCommand(encodedCommand) {
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/generate-seccomp-filter.js
 import { join as join17, dirname as dirname5 } from "node:path";
-import { fileURLToPath as fileURLToPath10 } from "node:url";
+import { fileURLToPath as fileURLToPath11 } from "node:url";
 import * as fs22 from "node:fs";
 import { execSync } from "node:child_process";
 import { homedir as homedir9 } from "node:os";
@@ -77539,7 +77645,7 @@ function getLocalSeccompPaths(filename) {
   const arch = getVendorArchitecture();
   if (!arch)
     return [];
-  const baseDir = dirname5(fileURLToPath10(import.meta.url));
+  const baseDir = dirname5(fileURLToPath11(import.meta.url));
   const relativePath = join17("vendor", "seccomp", arch, filename);
   return [
     join17(baseDir, relativePath),
