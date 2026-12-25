@@ -9,6 +9,7 @@ import { FrameBudget, NdjsonReader, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_REQUEST
 import { prepareSocketPath, assertSecureSocket } from '../src/utils/socketSecurity.ts';
 import { createToolProxyServer } from '../src/transport/socket.ts';
 import { TerminalManager } from '../src/terminal/index.ts';
+import { socketPathForTest } from './helpers.mjs';
 
 test('NDJSON counts bytes, handles split UTF-8 and releases shared budget', () => {
   const budget = new FrameBudget(1024);
@@ -33,7 +34,7 @@ test('NDJSON counts bytes, handles split UTF-8 and releases shared budget', () =
   assert.throws(() => new NdjsonReader(8, new FrameBudget(8)).push(Buffer.from([255, 10])));
 });
 
-test('Unix socket rejects unsafe paths and protects listener and frame limits', { skip: process.platform === 'win32' }, async () => {
+test('Unix socket rejects unsafe paths and preserves filesystem ownership', { skip: process.platform === 'win32' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttk-boundary-'));
   const socketPath = path.join(dir, 'proxy.sock');
   const regular = path.join(dir, 'regular');
@@ -46,10 +47,24 @@ test('Unix socket rejects unsafe paths and protects listener and frame limits', 
   fs.chmodSync(unsafe, 0o777);
   assert.throws(() => prepareSocketPath(path.join(unsafe, 's')));
   const server = createToolProxyServer(socketPath, new TerminalManager());
-  const clients = [];
   try {
     await once(server, 'listening');
     assert.equal(assertSecureSocket(socketPath).mode & 0o777, 0o600);
+    assert.equal(fs.readFileSync(regular, 'utf8'), 'preserve');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    assert.equal(fs.readFileSync(regular, 'utf8'), 'preserve');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('socket listener enforces request capacity and frame limits', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttk-frame-boundary-'));
+  const socketPath = socketPathForTest(path.join(dir, 'proxy.sock'));
+  const server = createToolProxyServer(socketPath, new TerminalManager());
+  const clients = [];
+  try {
+    await once(server, 'listening');
     const client = net.createConnection(socketPath);
     clients.push(client);
     await once(client, 'connect');
@@ -80,7 +95,6 @@ test('Unix socket rejects unsafe paths and protects listener and frame limits', 
     const closed = new Promise(resolve => oversized.once('close', resolve));
     oversized.write(Buffer.alloc(MAX_SOCKET_REQUEST_BYTES + 1, 120));
     await closed;
-    assert.equal(fs.readFileSync(regular, 'utf8'), 'preserve');
   } finally {
     for (const client of clients) client.destroy();
     await new Promise(resolve => server.close(resolve));
@@ -88,9 +102,9 @@ test('Unix socket rejects unsafe paths and protects listener and frame limits', 
   }
 });
 
-test('sandboxed socket refuses host tools and allows session metadata', { skip: process.platform === 'win32' }, async () => {
+test('sandboxed socket refuses host tools and allows session metadata', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttk-sandbox-proxy-'));
-  const socketPath = path.join(dir, 'proxy.sock');
+  const socketPath = socketPathForTest(path.join(dir, 'proxy.sock'));
   const manager = new TerminalManager();
   manager.getSandboxController = () => ({ isActive: () => true });
   const server = createToolProxyServer(socketPath, manager);
@@ -123,13 +137,14 @@ test('sandboxed socket refuses host tools and allows session metadata', { skip: 
   }
 });
 
-test('aggregate in-flight request bytes are bounded', { skip: process.platform === 'win32' }, async () => {
+test('aggregate in-flight request bytes are bounded', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttk-byte-budget-'));
-  const server = createToolProxyServer(path.join(dir, 's'), new TerminalManager());
+  const endpoint = socketPathForTest(path.join(dir, 's'));
+  const server = createToolProxyServer(endpoint, new TerminalManager());
   let client;
   try {
     await once(server, 'listening');
-    client = net.createConnection(path.join(dir, 's'));
+    client = net.createConnection(endpoint);
     await once(client, 'connect');
     let buffer = '';
     const rejected = new Promise(resolve => client.on('data', data => {

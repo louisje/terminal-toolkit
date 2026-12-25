@@ -4,12 +4,76 @@ import net from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawnNode, initialize, waitFor } from "./helpers.mjs";
+import { spawnNode, initialize, waitFor, socketPathForTest, callTool, findResponse, sleep } from "./helpers.mjs";
+import { discoverRuntimes } from "../src/runtime/registry.ts";
+
+function fixtureBash() {
+  const bash = discoverRuntimes().info.runtimes.find(p => /[\\/]bash(?:\.exe)?$/i.test(p));
+  assert.ok(bash, "a registered Bash is required for this PTY fixture");
+  return bash;
+}
+
+function fixtureEnvironment(dir) {
+  return { HOME: dir, USERPROFILE: dir, TERMINAL_TOOLKIT_SHELL: fixtureBash() };
+}
+
+async function waitForListener(endpoint) {
+  if (process.platform !== "win32") {
+    const { existsSync } = await import("node:fs");
+    return waitFor(() => existsSync(endpoint), { timeoutMs: 12000 });
+  }
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    const connected = await new Promise(resolve => {
+      const socket = net.createConnection(endpoint);
+      const settle = value => { socket.destroy(); resolve(value); };
+      socket.once("connect", () => settle(true));
+      socket.once("error", () => settle(false));
+      socket.setTimeout(Math.min(250, Math.max(1, deadline - Date.now())), () => settle(false));
+    });
+    if (connected) return true;
+    await sleep(50);
+  }
+  throw new Error("named pipe did not become reachable within 12000ms");
+}
+
+async function verifyWindowsPipeOwnership(dir) {
+  const endpoint = socketPathForTest(path.join(dir, "socket"));
+  const env = { HOME: dir, USERPROFILE: dir };
+  const args = ["dist/index.js", "--mcp", "--socket", endpoint];
+  const owner = spawnNode(args, { env });
+  let contender;
+  let successor;
+  try {
+    assert.ok((await initialize(owner)).result);
+    contender = spawnNode([...args, "--require-new"], { env });
+    await waitFor(() => contender.exit, { timeoutMs: 12000 });
+    assert.notEqual(contender.exit.code, 0);
+    assert.match(contender.stderr, /Socket already active|EADDRINUSE/);
+    callTool(owner, 50, "listSessions");
+    const response = await waitFor(() => findResponse(owner, 50), { timeoutMs: 10000 });
+    assert.ok(response.result && !response.result.isError);
+    owner.child.stdin.end();
+    await waitFor(() => owner.exit, { timeoutMs: 10000 });
+    successor = spawnNode([...args, "--require-new"], { env });
+    assert.ok((await initialize(successor)).result);
+    callTool(successor, 51, "listSessions");
+    const next = await waitFor(() => findResponse(successor, 51), { timeoutMs: 10000 });
+    assert.ok(next.result && !next.result.isError);
+    assert.equal(JSON.parse(next.result.content[0].text).sessions[0].role, "server");
+  } finally {
+    for (const state of [successor, contender, owner]) {
+      if (!state || state.exit) continue;
+      state.child.stdin.end();
+      await waitFor(() => state.exit, { timeoutMs: 3000 }).catch(() => state.child.kill());
+    }
+  }
+}
 
 test("interactive attach shares PTY and disconnect leaves server alive", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-attach-"));
-  const socketPath = path.join(dir, "socket");
-  const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
+  const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath], { env: fixtureEnvironment(dir) });
   let client;
   try {
     await initialize(owner);
@@ -43,10 +107,10 @@ test("interactive attach shares PTY and disconnect leaves server alive", async (
 test("TTY client attaches to existing interactive server and detaches independently", async () => {
   const pty = await import("node-pty");
   const dir = await mkdtemp(path.join(tmpdir(), "tt-tty-attach-"));
-  const socketPath = path.join(dir, "socket");
-  const env = { ...process.env };
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
+  const env = { ...process.env, ...fixtureEnvironment(dir) };
   delete env.TERMINAL_TOOLKIT;
-  const owner = pty.spawn(process.execPath, ["dist/index.js", "--socket", socketPath, "--shell", "/bin/bash"], {
+  const owner = pty.spawn(process.execPath, ["dist/index.js", "--socket", socketPath, "--shell", env.TERMINAL_TOOLKIT_SHELL], {
     cwd: process.cwd(), cols: 80, rows: 24, env,
   });
   let client;
@@ -54,8 +118,7 @@ test("TTY client attaches to existing interactive server and detaches independen
   let clientOutput = "";
   owner.onData(data => { ownerOutput += data; });
   try {
-    const { existsSync } = await import("node:fs");
-    await waitFor(() => existsSync(socketPath), { timeoutMs: 12000 }).catch(error => { throw new Error(`${error.message}; owner output: ${ownerOutput.slice(-1500)}`); });
+    await waitForListener(socketPath).catch(error => { throw new Error(`${error.message}; owner output: ${ownerOutput.slice(-1500)}`); });
     client = pty.spawn(process.execPath, ["dist/index.js", "--socket", socketPath], {
       cwd: process.cwd(), cols: 80, rows: 24, env,
     });
@@ -79,6 +142,13 @@ test("occupied but unreachable socket never gets unlinked by a failed contender"
   const pty = await import("node-pty");
   const { existsSync, unlinkSync } = await import("node:fs");
   const dir = await mkdtemp(path.join(tmpdir(), "tt-occupied-"));
+  // A Windows pipe cannot be unlinked while bound. Exercise actual owner
+  // refusal/rebind instead of pretending Unix inode semantics exist.
+  if (process.platform === "win32") {
+    try { await verifyWindowsPipeOwnership(dir); }
+    finally { await rm(dir, { recursive: true, force: true }); }
+    return;
+  }
   const socketPath = path.join(dir, "socket");
   const blocker = net.createServer();
   await new Promise((resolve, reject) => {
@@ -114,13 +184,13 @@ test("a conflicting socket path is not removed on startup failure", async () => 
   writeFileSync(socketPath, "do-not-remove");
   const env = { ...process.env };
   delete env.TERMINAL_TOOLKIT;
-  const contender = pty.spawn(process.execPath, ["dist/index.js", "--socket", socketPath, "--shell", "/bin/bash"], {
+  const contender = pty.spawn(process.execPath, ["dist/index.js", "--socket", socketPath, "--shell", fixtureBash()], {
     cwd: process.cwd(), cols: 80, rows: 24, env,
   });
   let output = "";
   contender.onData(data => { output += data; });
   try {
-    await waitFor(() => output.includes("already bound") || output.includes("EADDRINUSE") || output.includes("ENOTSOCK") || output.includes("Socket path must be a socket owned by the current user"), { timeoutMs: 12000 }).catch(error => { throw new Error(`${error.message}; contender output: ${output.slice(-1500)}`); });
+    await waitFor(() => output.includes("already bound") || output.includes("EADDRINUSE") || output.includes("ENOTSOCK") || output.includes("EACCES") || output.includes("Socket path must be a socket owned by the current user"), { timeoutMs: 12000 }).catch(error => { throw new Error(`${error.message}; contender output: ${output.slice(-1500)}`); });
     assert.equal(readFileSync(socketPath, "utf8"), "do-not-remove");
   } finally {
     contender.kill();
@@ -130,7 +200,7 @@ test("a conflicting socket path is not removed on startup failure", async () => 
 
 test("client.count broadcasts on connect and disconnect", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-count-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -167,8 +237,8 @@ test("client.count broadcasts on connect and disconnect", async () => {
 
 test("detach and reattach reuse one socket without closing the PTY", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-detach-"));
-  const socketPath = path.join(dir, "socket");
-  const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
+  const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath], { env: fixtureEnvironment(dir) });
   let client;
   try {
     await initialize(owner);
@@ -206,7 +276,7 @@ test("detach and reattach reuse one socket without closing the PTY", async () =>
 
 test("session lifecycle events reach connected socket clients", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-session-events-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
@@ -241,7 +311,7 @@ test("session lifecycle events reach connected socket clients", async () => {
 
 test("custom pubsub delivers only to subscribers and rejects system topics", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-pubsub-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -290,7 +360,7 @@ test("custom pubsub delivers only to subscribers and rejects system topics", asy
 
 test("custom event limits reject oversized messages and excess subscriptions", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-pubsub-limits-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
@@ -333,7 +403,7 @@ test("custom event limits reject oversized messages and excess subscriptions", a
 
 test("custom publish rate limit is per connection", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-rate-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -376,7 +446,7 @@ test("custom publish rate limit is per connection", async () => {
 
 test("session-scoped custom events stay isolated from global and other sessions", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-scoped-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -428,7 +498,7 @@ test("session-scoped custom events stay isolated from global and other sessions"
 
 test("system event subscriptions filter lifecycle events while legacy clients receive broadcasts", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-system-filter-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -476,7 +546,7 @@ test("system event subscriptions filter lifecycle events while legacy clients re
 
 test("hello negotiates socket capabilities without affecting legacy requests", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-hello-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   const messages = [];
@@ -520,7 +590,7 @@ test("hello negotiates socket capabilities without affecting legacy requests", a
 
 test("socket disconnect releases subscriptions and updates client count", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-disconnect-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   const messages = [];
@@ -591,7 +661,7 @@ test("socket disconnect releases subscriptions and updates client count", async 
 
 test("disconnect during a pending tool request does not break the socket server", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-pending-close-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   const clients = [];
   try {
@@ -631,7 +701,7 @@ test("disconnect during a pending tool request does not break the socket server"
 
 test("cancel aborts a pending sleep and leaves the connection usable", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-cancel-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
@@ -679,7 +749,7 @@ test("cancel aborts a pending sleep and leaves the connection usable", async () 
 
 test("batched cancellation does not block independent requests", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-batch-cancel-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
@@ -722,7 +792,7 @@ test("batched cancellation does not block independent requests", async () => {
 
 test("batched attach and detach never resurrect a stale attachment", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-attach-race-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
@@ -761,7 +831,7 @@ test("batched attach and detach never resurrect a stale attachment", async () =>
 
 test("input and resize reject requests without a completed attachment", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "tt-attach-input-"));
-  const socketPath = path.join(dir, "socket");
+  const socketPath = socketPathForTest(path.join(dir, "socket"));
   const owner = spawnNode(["dist/index.js", "--mcp", "--socket", socketPath]);
   let client;
   try {
