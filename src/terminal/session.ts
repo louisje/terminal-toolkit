@@ -27,6 +27,12 @@ async function loadPty(): Promise<PtyModule> {
 // sentinel by the precmd hook.
 const PROMPT_INDICATOR = "⚡ mcp";
 
+function ptyShutdownDiagnostic(stage: string, fields: Record<string, unknown> = {}): void {
+  if (process.env.NODE_ENV === "test" && process.env.TERMINAL_TOOLKIT_SHUTDOWN_DIAGNOSTICS === "1") {
+    console.error(`[tt-pty-shutdown] ${JSON.stringify({ stage, ...fields })}`);
+  }
+}
+
 export interface TerminalSessionOptions {
   cols?: number;
   rows?: number;
@@ -64,6 +70,9 @@ export class TerminalSession {
   private ptyProcess!: PtyType.IPty;
   private terminal!: InstanceType<typeof Terminal>;
   private disposed = false;
+  private ptyExited = false;
+  private ptyExitPromise?: Promise<void>;
+  private resolvePtyExit?: () => void;
   private dataListeners: Array<(data: string) => void> = [];
   private inputListeners: Array<(data: string) => void> = [];
   private exitListeners: Array<(code: number) => void> = [];
@@ -306,6 +315,7 @@ ${bannerCmd}
 
     // Spawn PTY process
     const pty = await loadPty();
+    this.ptyExitPromise = new Promise((resolve) => { this.resolvePtyExit = resolve; });
     this.ptyProcess = pty.spawn(spawnCmd, spawnArgs, {
       name: "xterm-256color",
       cols,
@@ -313,6 +323,7 @@ ${bannerCmd}
       cwd: options.cwd ?? process.cwd(),
       env: { ...process.env, ...env } as Record<string, string>,
     });
+    ptyShutdownDiagnostic("pty.spawned", { pid: this.ptyProcess.pid });
 
     // Pipe PTY output to terminal emulator and listeners
     this.ptyProcess.onData((data) => {
@@ -325,7 +336,10 @@ ${bannerCmd}
       }
     });
 
-    this.ptyProcess.onExit(({ exitCode }) => {
+    this.ptyProcess.onExit(({ exitCode, signal }) => {
+      ptyShutdownDiagnostic("pty.exit", { pid: this.ptyProcess.pid, exitCode, signal });
+      this.ptyExited = true;
+      this.resolvePtyExit?.();
       this.disposed = true;
       for (const listener of this.exitListeners) {
         listener(exitCode);
@@ -653,11 +667,24 @@ ${bannerCmd}
   /**
    * Dispose of the terminal session
    */
+  async waitForExit(timeoutMs: number): Promise<void> {
+    if (this.ptyExited || !this.ptyExitPromise) return;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`PTY process ${this.ptyProcess.pid} did not exit within ${timeoutMs}ms`)), timeoutMs);
+      this.ptyExitPromise!.then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
   dispose(): void {
     if (!this.disposed) {
       this.disposed = true;
+      ptyShutdownDiagnostic("pty.kill.requested", { pid: this.ptyProcess.pid });
       this.ptyProcess.kill();
       this.terminal.dispose();
+      ptyShutdownDiagnostic("pty.dispose.returned", { pid: this.ptyProcess.pid });
 
       // Clean up temp rc files
       if (this.rcFile) {

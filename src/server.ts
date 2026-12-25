@@ -97,6 +97,12 @@ export async function connectServer(server: Server, transport: Transport): Promi
   }
 }
 
+function serverShutdownDiagnostic(stage: string): void {
+  if (process.env.NODE_ENV === "test" && process.env.TERMINAL_TOOLKIT_SHUTDOWN_DIAGNOSTICS === "1") {
+    console.error(`[tt-server-shutdown] ${JSON.stringify({ stage, pid: process.pid })}`);
+  }
+}
+
 /**
  * Start the MCP server with stdio transport (legacy mode)
  */
@@ -109,14 +115,37 @@ export async function startServer(options: ServerOptions = {}): Promise<void> {
   // `disposed` guard in TerminalManager live rather than dead code.
   installStdioShutdownHandlers({
     cleanup: () => {
-      // dispose() is synchronous and kills the PTY, so it survives the 'exit'
-      // path. finalizeRecordings() runs first only so its synchronous prefix
-      // lands there too; its async tail needs a live event loop.
+      // disposeAsync() runs its synchronous kill prefix immediately, then waits
+      // for the owned PTY exit event before this shutdown path completes. The
+      // exit fallback still runs the synchronous dispose prefix. finalizeRecordings()
+      // starts before disposal so its synchronous write setup is preserved.
       // The shell has NOT exited — the client detached — so report exitCode
       // null and a shutdown stop reason, not a fabricated clean exit.
-      const finalized = manager.finalizeRecordings(null, "server_shutdown");
-      manager.dispose();
-      return Promise.all([finalized, executionManager.shutdown()]).then(() => undefined);
+      serverShutdownDiagnostic("recordings.finalize.begin");
+      const finalized = manager.finalizeRecordings(null, "server_shutdown").then((metadata) => {
+        serverShutdownDiagnostic("recordings.finalize.complete");
+        return metadata;
+      }, (error) => {
+        serverShutdownDiagnostic("recordings.finalize.error");
+        throw error;
+      });
+      serverShutdownDiagnostic("terminal-manager.dispose.begin");
+      const disposed = manager.disposeAsync().then(() => {
+        serverShutdownDiagnostic("terminal-manager.dispose.complete");
+      }, (error) => {
+        serverShutdownDiagnostic("terminal-manager.dispose.error");
+        throw error;
+      });
+      serverShutdownDiagnostic("execution-manager.shutdown.begin");
+      const executions = executionManager.shutdown().then(() => {
+        serverShutdownDiagnostic("execution-manager.shutdown.complete");
+      }, (error) => {
+        serverShutdownDiagnostic("execution-manager.shutdown.error");
+        throw error;
+      });
+      return Promise.all([finalized, disposed, executions]).then(() => {
+        serverShutdownDiagnostic("cleanup.complete");
+      });
     },
   });
 

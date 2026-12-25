@@ -5,6 +5,8 @@ import { RecordingManager } from "../recording/index.js";
 import type { RecordingMode, RecordingFormat, RecordingMetadata, StopReason } from "../recording/index.js";
 import { getDefaultRecordDir, getDefaultShell } from "../utils/platform.js";
 
+const PTY_EXIT_WAIT_LIMIT_MS = 1500;
+
 export interface TerminalManagerOptions extends TerminalSessionOptions {
   sandboxController?: SandboxController;
   record?: RecordingMode;
@@ -529,10 +531,20 @@ export class TerminalManager {
   }
 
   async disposeAsync(): Promise<void> {
+    const sessions = [...this.sessions.values()].map((entry) => entry.session);
     this.dispose();
+    const failures: unknown[] = [];
+    const exits = await Promise.allSettled(sessions.map((session) => session.waitForExit(PTY_EXIT_WAIT_LIMIT_MS)));
+    for (const result of exits) if (result.status === "rejected") failures.push(result.reason);
     if (this.sandboxController) {
-      await this.sandboxController.cleanup();
+      try {
+        await this.sandboxController.cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, "Terminal manager cleanup failed");
   }
 
   getSandboxController(): SandboxController | undefined {

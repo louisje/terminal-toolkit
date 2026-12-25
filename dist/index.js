@@ -274,14 +274,14 @@ var require_polyfills = __commonJS({
       fs29.fstatSync = statFixSync(fs29.fstatSync);
       fs29.lstatSync = statFixSync(fs29.lstatSync);
       if (fs29.chmod && !fs29.lchmod) {
-        fs29.lchmod = function(path30, mode, cb) {
+        fs29.lchmod = function(path31, mode, cb) {
           if (cb) process.nextTick(cb);
         };
         fs29.lchmodSync = function() {
         };
       }
       if (fs29.chown && !fs29.lchown) {
-        fs29.lchown = function(path30, uid, gid, cb) {
+        fs29.lchown = function(path31, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
         fs29.lchownSync = function() {
@@ -348,9 +348,9 @@ var require_polyfills = __commonJS({
         };
       })(fs29.readSync);
       function patchLchmod(fs30) {
-        fs30.lchmod = function(path30, mode, callback) {
+        fs30.lchmod = function(path31, mode, callback) {
           fs30.open(
-            path30,
+            path31,
             constants9.O_WRONLY | constants9.O_SYMLINK,
             mode,
             function(err, fd) {
@@ -366,8 +366,8 @@ var require_polyfills = __commonJS({
             }
           );
         };
-        fs30.lchmodSync = function(path30, mode) {
-          var fd = fs30.openSync(path30, constants9.O_WRONLY | constants9.O_SYMLINK, mode);
+        fs30.lchmodSync = function(path31, mode) {
+          var fd = fs30.openSync(path31, constants9.O_WRONLY | constants9.O_SYMLINK, mode);
           var threw = true;
           var ret;
           try {
@@ -388,8 +388,8 @@ var require_polyfills = __commonJS({
       }
       function patchLutimes(fs30) {
         if (constants9.hasOwnProperty("O_SYMLINK") && fs30.futimes) {
-          fs30.lutimes = function(path30, at, mt, cb) {
-            fs30.open(path30, constants9.O_SYMLINK, function(er, fd) {
+          fs30.lutimes = function(path31, at, mt, cb) {
+            fs30.open(path31, constants9.O_SYMLINK, function(er, fd) {
               if (er) {
                 if (cb) cb(er);
                 return;
@@ -401,8 +401,8 @@ var require_polyfills = __commonJS({
               });
             });
           };
-          fs30.lutimesSync = function(path30, at, mt) {
-            var fd = fs30.openSync(path30, constants9.O_SYMLINK);
+          fs30.lutimesSync = function(path31, at, mt) {
+            var fd = fs30.openSync(path31, constants9.O_SYMLINK);
             var ret;
             var threw = true;
             try {
@@ -520,11 +520,11 @@ var require_legacy_streams = __commonJS({
         ReadStream,
         WriteStream
       };
-      function ReadStream(path30, options2) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path30, options2);
+      function ReadStream(path31, options2) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path31, options2);
         Stream.call(this);
         var self2 = this;
-        this.path = path30;
+        this.path = path31;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -569,10 +569,10 @@ var require_legacy_streams = __commonJS({
           self2._read();
         });
       }
-      function WriteStream(path30, options2) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path30, options2);
+      function WriteStream(path31, options2) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path31, options2);
         Stream.call(this);
-        this.path = path30;
+        this.path = path31;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -715,14 +715,14 @@ var require_graceful_fs = __commonJS({
       fs30.createWriteStream = createWriteStream3;
       var fs$readFile = fs30.readFile;
       fs30.readFile = readFile6;
-      function readFile6(path30, options2, cb) {
+      function readFile6(path31, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$readFile(path30, options2, cb);
-        function go$readFile(path31, options3, cb2, startTime) {
-          return fs$readFile(path31, options3, function(err) {
+        return go$readFile(path31, options2, cb);
+        function go$readFile(path32, options3, cb2, startTime) {
+          return fs$readFile(path32, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$readFile, [path31, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path32, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -732,14 +732,14 @@ var require_graceful_fs = __commonJS({
       }
       var fs$writeFile = fs30.writeFile;
       fs30.writeFile = writeFile3;
-      function writeFile3(path30, data, options2, cb) {
+      function writeFile3(path31, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$writeFile(path30, data, options2, cb);
-        function go$writeFile(path31, data2, options3, cb2, startTime) {
-          return fs$writeFile(path31, data2, options3, function(err) {
+        return go$writeFile(path31, data, options2, cb);
+        function go$writeFile(path32, data2, options3, cb2, startTime) {
+          return fs$writeFile(path32, data2, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$writeFile, [path31, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path32, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -750,14 +750,14 @@ var require_graceful_fs = __commonJS({
       var fs$appendFile = fs30.appendFile;
       if (fs$appendFile)
         fs30.appendFile = appendFile;
-      function appendFile(path30, data, options2, cb) {
+      function appendFile(path31, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$appendFile(path30, data, options2, cb);
-        function go$appendFile(path31, data2, options3, cb2, startTime) {
-          return fs$appendFile(path31, data2, options3, function(err) {
+        return go$appendFile(path31, data, options2, cb);
+        function go$appendFile(path32, data2, options3, cb2, startTime) {
+          return fs$appendFile(path32, data2, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$appendFile, [path31, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path32, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -788,31 +788,31 @@ var require_graceful_fs = __commonJS({
       var fs$readdir = fs30.readdir;
       fs30.readdir = readdir4;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir4(path30, options2, cb) {
+      function readdir4(path31, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path31, options3, cb2, startTime) {
-          return fs$readdir(path31, fs$readdirCallback(
-            path31,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path32, options3, cb2, startTime) {
+          return fs$readdir(path32, fs$readdirCallback(
+            path32,
             options3,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path31, options3, cb2, startTime) {
-          return fs$readdir(path31, options3, fs$readdirCallback(
-            path31,
+        } : function go$readdir2(path32, options3, cb2, startTime) {
+          return fs$readdir(path32, options3, fs$readdirCallback(
+            path32,
             options3,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path30, options2, cb);
-        function fs$readdirCallback(path31, options3, cb2, startTime) {
+        return go$readdir(path31, options2, cb);
+        function fs$readdirCallback(path32, options3, cb2, startTime) {
           return function(err, files2) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path31, options3, cb2],
+                [path32, options3, cb2],
                 err,
                 startTime || Date.now(),
                 Date.now()
@@ -883,7 +883,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path30, options2) {
+      function ReadStream(path31, options2) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -903,7 +903,7 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function WriteStream(path30, options2) {
+      function WriteStream(path31, options2) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -921,22 +921,22 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function createReadStream4(path30, options2) {
-        return new fs30.ReadStream(path30, options2);
+      function createReadStream4(path31, options2) {
+        return new fs30.ReadStream(path31, options2);
       }
-      function createWriteStream3(path30, options2) {
-        return new fs30.WriteStream(path30, options2);
+      function createWriteStream3(path31, options2) {
+        return new fs30.WriteStream(path31, options2);
       }
       var fs$open = fs30.open;
       fs30.open = open4;
-      function open4(path30, flags, mode, cb) {
+      function open4(path31, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path30, flags, mode, cb);
-        function go$open(path31, flags2, mode2, cb2, startTime) {
-          return fs$open(path31, flags2, mode2, function(err, fd) {
+        return go$open(path31, flags, mode, cb);
+        function go$open(path32, flags2, mode2, cb2, startTime) {
+          return fs$open(path32, flags2, mode2, function(err, fd) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$open, [path31, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path32, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -1814,7 +1814,7 @@ var require_utils = __commonJS({
     "use strict";
     var fs29 = __require("fs");
     var ini2 = require_ini();
-    var path30 = __require("path");
+    var path31 = __require("path");
     var stripJsonComments = require_strip_json_comments();
     var parse6 = exports2.parse = function(content) {
       if (/^\s*{/.test(content))
@@ -1828,7 +1828,7 @@ var require_utils = __commonJS({
       for (var i2 in args2)
         if ("string" !== typeof args2[i2])
           return;
-      var file3 = path30.join.apply(null, args2);
+      var file3 = path31.join.apply(null, args2);
       var content;
       try {
         return fs29.readFileSync(file3, "utf-8");
@@ -1866,15 +1866,15 @@ var require_utils = __commonJS({
       return obj;
     };
     var find = exports2.find = function() {
-      var rel = path30.join.apply(null, [].slice.call(arguments));
+      var rel = path31.join.apply(null, [].slice.call(arguments));
       function find2(start, rel2) {
-        var file3 = path30.join(start, rel2);
+        var file3 = path31.join(start, rel2);
         try {
           fs29.statSync(file3);
           return file3;
         } catch (err) {
-          if (path30.dirname(start) !== start)
-            return find2(path30.dirname(start), rel2);
+          if (path31.dirname(start) !== start)
+            return find2(path31.dirname(start), rel2);
         }
       }
       return find2(process.cwd(), rel);
@@ -1919,8 +1919,8 @@ var require_deep_extend = __commonJS({
       });
       return clone2;
     }
-    function safeGetProperty(object3, property) {
-      return property === "__proto__" ? void 0 : object3[property];
+    function safeGetProperty(object4, property) {
+      return property === "__proto__" ? void 0 : object4[property];
     }
     var deepExtend = module2.exports = function() {
       if (arguments.length < 1 || typeof arguments[0] !== "object") {
@@ -2289,14 +2289,14 @@ var require_polyfills2 = __commonJS({
       fs29.fstatSync = statFixSync(fs29.fstatSync);
       fs29.lstatSync = statFixSync(fs29.lstatSync);
       if (fs29.chmod && !fs29.lchmod) {
-        fs29.lchmod = function(path30, mode, cb) {
+        fs29.lchmod = function(path31, mode, cb) {
           if (cb) process.nextTick(cb);
         };
         fs29.lchmodSync = function() {
         };
       }
       if (fs29.chown && !fs29.lchown) {
-        fs29.lchown = function(path30, uid, gid, cb) {
+        fs29.lchown = function(path31, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
         fs29.lchownSync = function() {
@@ -2363,9 +2363,9 @@ var require_polyfills2 = __commonJS({
         };
       })(fs29.readSync);
       function patchLchmod(fs30) {
-        fs30.lchmod = function(path30, mode, callback) {
+        fs30.lchmod = function(path31, mode, callback) {
           fs30.open(
-            path30,
+            path31,
             constants9.O_WRONLY | constants9.O_SYMLINK,
             mode,
             function(err, fd) {
@@ -2381,8 +2381,8 @@ var require_polyfills2 = __commonJS({
             }
           );
         };
-        fs30.lchmodSync = function(path30, mode) {
-          var fd = fs30.openSync(path30, constants9.O_WRONLY | constants9.O_SYMLINK, mode);
+        fs30.lchmodSync = function(path31, mode) {
+          var fd = fs30.openSync(path31, constants9.O_WRONLY | constants9.O_SYMLINK, mode);
           var threw = true;
           var ret;
           try {
@@ -2403,8 +2403,8 @@ var require_polyfills2 = __commonJS({
       }
       function patchLutimes(fs30) {
         if (constants9.hasOwnProperty("O_SYMLINK") && fs30.futimes) {
-          fs30.lutimes = function(path30, at, mt, cb) {
-            fs30.open(path30, constants9.O_SYMLINK, function(er, fd) {
+          fs30.lutimes = function(path31, at, mt, cb) {
+            fs30.open(path31, constants9.O_SYMLINK, function(er, fd) {
               if (er) {
                 if (cb) cb(er);
                 return;
@@ -2416,8 +2416,8 @@ var require_polyfills2 = __commonJS({
               });
             });
           };
-          fs30.lutimesSync = function(path30, at, mt) {
-            var fd = fs30.openSync(path30, constants9.O_SYMLINK);
+          fs30.lutimesSync = function(path31, at, mt) {
+            var fd = fs30.openSync(path31, constants9.O_SYMLINK);
             var ret;
             var threw = true;
             try {
@@ -2535,11 +2535,11 @@ var require_legacy_streams2 = __commonJS({
         ReadStream,
         WriteStream
       };
-      function ReadStream(path30, options2) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path30, options2);
+      function ReadStream(path31, options2) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path31, options2);
         Stream.call(this);
         var self2 = this;
-        this.path = path30;
+        this.path = path31;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -2584,10 +2584,10 @@ var require_legacy_streams2 = __commonJS({
           self2._read();
         });
       }
-      function WriteStream(path30, options2) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path30, options2);
+      function WriteStream(path31, options2) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path31, options2);
         Stream.call(this);
-        this.path = path30;
+        this.path = path31;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -2730,14 +2730,14 @@ var require_graceful_fs2 = __commonJS({
       fs30.createWriteStream = createWriteStream3;
       var fs$readFile = fs30.readFile;
       fs30.readFile = readFile6;
-      function readFile6(path30, options2, cb) {
+      function readFile6(path31, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$readFile(path30, options2, cb);
-        function go$readFile(path31, options3, cb2, startTime) {
-          return fs$readFile(path31, options3, function(err) {
+        return go$readFile(path31, options2, cb);
+        function go$readFile(path32, options3, cb2, startTime) {
+          return fs$readFile(path32, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$readFile, [path31, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path32, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -2747,14 +2747,14 @@ var require_graceful_fs2 = __commonJS({
       }
       var fs$writeFile = fs30.writeFile;
       fs30.writeFile = writeFile3;
-      function writeFile3(path30, data, options2, cb) {
+      function writeFile3(path31, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$writeFile(path30, data, options2, cb);
-        function go$writeFile(path31, data2, options3, cb2, startTime) {
-          return fs$writeFile(path31, data2, options3, function(err) {
+        return go$writeFile(path31, data, options2, cb);
+        function go$writeFile(path32, data2, options3, cb2, startTime) {
+          return fs$writeFile(path32, data2, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$writeFile, [path31, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path32, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -2765,14 +2765,14 @@ var require_graceful_fs2 = __commonJS({
       var fs$appendFile = fs30.appendFile;
       if (fs$appendFile)
         fs30.appendFile = appendFile;
-      function appendFile(path30, data, options2, cb) {
+      function appendFile(path31, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$appendFile(path30, data, options2, cb);
-        function go$appendFile(path31, data2, options3, cb2, startTime) {
-          return fs$appendFile(path31, data2, options3, function(err) {
+        return go$appendFile(path31, data, options2, cb);
+        function go$appendFile(path32, data2, options3, cb2, startTime) {
+          return fs$appendFile(path32, data2, options3, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$appendFile, [path31, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path32, data2, options3, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -2803,31 +2803,31 @@ var require_graceful_fs2 = __commonJS({
       var fs$readdir = fs30.readdir;
       fs30.readdir = readdir4;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir4(path30, options2, cb) {
+      function readdir4(path31, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path31, options3, cb2, startTime) {
-          return fs$readdir(path31, fs$readdirCallback(
-            path31,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path32, options3, cb2, startTime) {
+          return fs$readdir(path32, fs$readdirCallback(
+            path32,
             options3,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path31, options3, cb2, startTime) {
-          return fs$readdir(path31, options3, fs$readdirCallback(
-            path31,
+        } : function go$readdir2(path32, options3, cb2, startTime) {
+          return fs$readdir(path32, options3, fs$readdirCallback(
+            path32,
             options3,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path30, options2, cb);
-        function fs$readdirCallback(path31, options3, cb2, startTime) {
+        return go$readdir(path31, options2, cb);
+        function fs$readdirCallback(path32, options3, cb2, startTime) {
           return function(err, files2) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path31, options3, cb2],
+                [path32, options3, cb2],
                 err,
                 startTime || Date.now(),
                 Date.now()
@@ -2898,7 +2898,7 @@ var require_graceful_fs2 = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path30, options2) {
+      function ReadStream(path31, options2) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -2918,7 +2918,7 @@ var require_graceful_fs2 = __commonJS({
           }
         });
       }
-      function WriteStream(path30, options2) {
+      function WriteStream(path31, options2) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -2936,22 +2936,22 @@ var require_graceful_fs2 = __commonJS({
           }
         });
       }
-      function createReadStream4(path30, options2) {
-        return new fs30.ReadStream(path30, options2);
+      function createReadStream4(path31, options2) {
+        return new fs30.ReadStream(path31, options2);
       }
-      function createWriteStream3(path30, options2) {
-        return new fs30.WriteStream(path30, options2);
+      function createWriteStream3(path31, options2) {
+        return new fs30.WriteStream(path31, options2);
       }
       var fs$open = fs30.open;
       fs30.open = open4;
-      function open4(path30, flags, mode, cb) {
+      function open4(path31, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path30, flags, mode, cb);
-        function go$open(path31, flags2, mode2, cb2, startTime) {
-          return fs$open(path31, flags2, mode2, function(err, fd) {
+        return go$open(path31, flags, mode, cb);
+        function go$open(path32, flags2, mode2, cb2, startTime) {
+          return fs$open(path32, flags2, mode2, function(err, fd) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$open, [path31, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path32, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -3326,7 +3326,7 @@ var require_ini2 = __commonJS({
 var require_config_chain = __commonJS({
   "node_modules/config-chain/index.js"(exports2, module2) {
     var ProtoList = require_proto_list();
-    var path30 = __require("path");
+    var path31 = __require("path");
     var fs29 = __require("fs");
     var ini2 = require_ini2();
     var EE = __require("events").EventEmitter;
@@ -3341,15 +3341,15 @@ var require_config_chain = __commonJS({
       return conf;
     };
     var find = exports2.find = function() {
-      var rel = path30.join.apply(null, [].slice.call(arguments));
+      var rel = path31.join.apply(null, [].slice.call(arguments));
       function find2(start, rel2) {
-        var file2 = path30.join(start, rel2);
+        var file2 = path31.join(start, rel2);
         try {
           fs29.statSync(file2);
           return file2;
         } catch (err) {
-          if (path30.dirname(start) !== start)
-            return find2(path30.dirname(start), rel2);
+          if (path31.dirname(start) !== start)
+            return find2(path31.dirname(start), rel2);
         }
       }
       return find2(__dirname, rel);
@@ -3380,7 +3380,7 @@ var require_config_chain = __commonJS({
       var args2 = [].slice.call(arguments).filter(function(arg) {
         return arg != null;
       });
-      var file2 = path30.join.apply(null, args2);
+      var file2 = path31.join.apply(null, args2);
       var content;
       try {
         content = fs29.readFileSync(file2, "utf-8");
@@ -3642,7 +3642,7 @@ var require_util = __commonJS({
   "node_modules/@pnpm/npm-conf/lib/util.js"(exports2) {
     "use strict";
     var fs29 = __require("fs");
-    var path30 = __require("path");
+    var path31 = __require("path");
     var { envReplace } = require_dist2();
     var parseKey2 = (key) => {
       if (typeof key !== "string") {
@@ -3655,7 +3655,7 @@ var require_util = __commonJS({
         return field;
       }
       const typeList = [].concat(types[key]);
-      const isPath = typeList.indexOf(path30) !== -1;
+      const isPath = typeList.indexOf(path31) !== -1;
       const isBool = typeList.indexOf(Boolean) !== -1;
       const isString2 = typeList.indexOf(String) !== -1;
       const isNumber = typeList.indexOf(Number) !== -1;
@@ -3694,9 +3694,9 @@ var require_util = __commonJS({
       if (isPath) {
         const regex2 = process.platform === "win32" ? /^~(\/|\\)/ : /^~\//;
         if (regex2.test(field) && process.env.HOME) {
-          field = path30.resolve(process.env.HOME, field.substr(2));
+          field = path31.resolve(process.env.HOME, field.substr(2));
         }
-        field = path30.resolve(field);
+        field = path31.resolve(field);
       }
       if (isNumber && !isNaN(field)) {
         field = Number(field);
@@ -3704,10 +3704,10 @@ var require_util = __commonJS({
       return field;
     };
     var findPrefix = (name) => {
-      name = path30.resolve(name);
+      name = path31.resolve(name);
       let walkedUp = false;
-      while (path30.basename(name) === "node_modules") {
-        name = path30.dirname(name);
+      while (path31.basename(name) === "node_modules") {
+        name = path31.dirname(name);
         walkedUp = true;
       }
       if (walkedUp) {
@@ -3723,7 +3723,7 @@ var require_util = __commonJS({
           if (files2.includes("node_modules") || files2.includes("package.json") || files2.includes("package.json5") || files2.includes("package.yaml") || files2.includes("pnpm-workspace.yaml")) {
             return name2;
           }
-          const dirname8 = path30.dirname(name2);
+          const dirname8 = path31.dirname(name2);
           if (dirname8 === name2) {
             return original;
           }
@@ -3751,7 +3751,7 @@ var require_util = __commonJS({
 var require_types = __commonJS({
   "node_modules/@pnpm/npm-conf/lib/types.js"(exports2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var Stream = __require("stream").Stream;
     var url2 = __require("url");
     var Umask = () => {
@@ -3769,8 +3769,8 @@ var require_types = __commonJS({
       "bin-links": Boolean,
       browser: [null, String],
       ca: [null, String, Array],
-      cafile: path30,
-      cache: path30,
+      cafile: path31,
+      cache: path31,
       "cache-lock-stale": Number,
       "cache-lock-retries": Number,
       "cache-lock-wait": Number,
@@ -3794,7 +3794,7 @@ var require_types = __commonJS({
       "git-tag-version": Boolean,
       "commit-hooks": Boolean,
       global: Boolean,
-      globalconfig: path30,
+      globalconfig: path31,
       "global-style": Boolean,
       group: [Number, String],
       "https-proxy": [null, url2],
@@ -3804,7 +3804,7 @@ var require_types = __commonJS({
       "if-present": Boolean,
       "ignore-prepublish": Boolean,
       "ignore-scripts": Boolean,
-      "init-module": path30,
+      "init-module": path31,
       "init-author-name": String,
       "init-author-email": String,
       "init-author-url": ["", url2],
@@ -3837,7 +3837,7 @@ var require_types = __commonJS({
       parseable: Boolean,
       "prefer-offline": Boolean,
       "prefer-online": Boolean,
-      prefix: path30,
+      prefix: path31,
       production: Boolean,
       progress: Boolean,
       proxy: [null, false, url2],
@@ -3870,12 +3870,12 @@ var require_types = __commonJS({
       "strict-ssl": Boolean,
       tag: String,
       timing: Boolean,
-      tmp: path30,
+      tmp: path31,
       unicode: Boolean,
       "unsafe-perm": Boolean,
       usage: Boolean,
       user: [Number, String],
-      userconfig: path30,
+      userconfig: path31,
       umask: Umask,
       version: Boolean,
       "tag-version-prefix": String,
@@ -3892,7 +3892,7 @@ var require_conf = __commonJS({
     "use strict";
     var { readCAFileSync } = require_dist();
     var fs29 = __require("fs");
-    var path30 = __require("path");
+    var path31 = __require("path");
     var { ConfigChain } = require_config_chain();
     var envKeyToSetting = require_envKeyToSetting();
     var util2 = require_util();
@@ -3970,7 +3970,7 @@ var require_conf = __commonJS({
             this.set("prefix", prefix);
           },
           get: () => {
-            return path30.resolve(this.get("prefix"));
+            return path31.resolve(this.get("prefix"));
           }
         });
         let p;
@@ -3984,7 +3984,7 @@ var require_conf = __commonJS({
           }
         });
         if (Object.prototype.hasOwnProperty.call(cli, "prefix")) {
-          p = path30.resolve(cli.prefix);
+          p = path31.resolve(cli.prefix);
         } else {
           try {
             const prefix = util2.findPrefix(process.cwd());
@@ -4015,7 +4015,7 @@ var require_conf = __commonJS({
           defConf.user = Number(process.env.SUDO_UID);
           return;
         }
-        const prefix = path30.resolve(this.get("prefix"));
+        const prefix = path31.resolve(this.get("prefix"));
         try {
           const stats = fs29.statSync(prefix);
           defConf.user = stats.uid;
@@ -4051,7 +4051,7 @@ var require_defaults = __commonJS({
   "node_modules/@pnpm/npm-conf/lib/defaults.js"(exports2) {
     "use strict";
     var os16 = __require("os");
-    var path30 = __require("path");
+    var path31 = __require("path");
     var temp = os16.tmpdir();
     var uidOrPid = process.getuid ? process.getuid() : process.pid;
     var hasUnicode = () => true;
@@ -4067,11 +4067,11 @@ var require_defaults = __commonJS({
     if (home) {
       process.env.HOME = home;
     } else {
-      home = path30.resolve(temp, "npm-" + uidOrPid);
+      home = path31.resolve(temp, "npm-" + uidOrPid);
     }
     var cacheExtra = process.platform === "win32" ? "npm-cache" : ".npm";
     var cacheRoot = process.platform === "win32" && process.env.APPDATA || home;
-    var cache = path30.resolve(cacheRoot, cacheExtra);
+    var cache = path31.resolve(cacheRoot, cacheExtra);
     var defaults;
     var globalPrefix;
     Object.defineProperty(exports2, "defaults", {
@@ -4080,11 +4080,11 @@ var require_defaults = __commonJS({
         if (process.env.PREFIX) {
           globalPrefix = process.env.PREFIX;
         } else if (process.platform === "win32") {
-          globalPrefix = path30.dirname(process.execPath);
+          globalPrefix = path31.dirname(process.execPath);
         } else {
-          globalPrefix = path30.dirname(path30.dirname(process.execPath));
+          globalPrefix = path31.dirname(path31.dirname(process.execPath));
           if (process.env.DESTDIR) {
-            globalPrefix = path30.join(process.env.DESTDIR, globalPrefix);
+            globalPrefix = path31.join(process.env.DESTDIR, globalPrefix);
           }
         }
         defaults = {
@@ -4122,7 +4122,7 @@ var require_defaults = __commonJS({
           "git-tag-version": true,
           "commit-hooks": true,
           global: false,
-          globalconfig: path30.resolve(globalPrefix, "etc", "npmrc"),
+          globalconfig: path31.resolve(globalPrefix, "etc", "npmrc"),
           "global-style": false,
           group: process.platform === "win32" ? 0 : process.env.SUDO_GID || process.getgid && process.getgid(),
           "ham-it-up": false,
@@ -4130,7 +4130,7 @@ var require_defaults = __commonJS({
           "if-present": false,
           "ignore-prepublish": false,
           "ignore-scripts": false,
-          "init-module": path30.resolve(home, ".npm-init.js"),
+          "init-module": path31.resolve(home, ".npm-init.js"),
           "init-author-name": "",
           "init-author-email": "",
           "init-author-url": "",
@@ -4201,7 +4201,7 @@ var require_defaults = __commonJS({
           "unsafe-perm": process.platform === "win32" || process.platform === "cygwin" || !(process.getuid && process.setuid && process.getgid && process.setgid) || process.getuid() !== 0,
           usage: false,
           user: process.platform === "win32" ? 0 : "nobody",
-          userconfig: path30.resolve(home, ".npmrc"),
+          userconfig: path31.resolve(home, ".npmrc"),
           umask: process.umask ? process.umask() : umask.fromString("022"),
           version: false,
           versions: false,
@@ -4218,7 +4218,7 @@ var require_defaults = __commonJS({
 var require_npm_conf = __commonJS({
   "node_modules/@pnpm/npm-conf/index.js"(exports2, module2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var Conf = require_conf();
     var _defaults = require_defaults();
     module2.exports = (opts, types, defaults) => {
@@ -4235,7 +4235,7 @@ var require_npm_conf = __commonJS({
           failedToLoadBuiltInConfig = true;
         }
         if (npmPath) {
-          warnings.push(conf.addFile(path30.resolve(path30.dirname(npmPath), "..", "npmrc"), "builtin"));
+          warnings.push(conf.addFile(path31.resolve(path31.dirname(npmPath), "..", "npmrc"), "builtin"));
         }
       }
       conf.addEnv();
@@ -4243,12 +4243,12 @@ var require_npm_conf = __commonJS({
       const trustedUserconfig = conf.get("userconfig");
       const trustedPrefix = conf.get("prefix");
       if (trustedPrefix) {
-        const etc = path30.resolve(trustedPrefix, "etc");
-        conf.root.globalconfig = path30.resolve(etc, "npmrc");
-        conf.root.globalignorefile = path30.resolve(etc, "npmignore");
+        const etc = path31.resolve(trustedPrefix, "etc");
+        conf.root.globalconfig = path31.resolve(etc, "npmrc");
+        conf.root.globalignorefile = path31.resolve(etc, "npmignore");
       }
       const trustedGlobalconfig = conf.get("globalconfig");
-      const projectConf = path30.resolve(conf.localPrefix, ".npmrc");
+      const projectConf = path31.resolve(conf.localPrefix, ".npmrc");
       const userConf = trustedUserconfig;
       if (!conf.get("global") && projectConf !== userConf) {
         warnings.push(conf.addFile(projectConf, "project"));
@@ -4256,7 +4256,7 @@ var require_npm_conf = __commonJS({
         conf.add({}, "project");
       }
       if (conf.get("workspace-prefix") && conf.get("workspace-prefix") !== projectConf) {
-        const workspaceConf = path30.resolve(conf.get("workspace-prefix"), ".npmrc");
+        const workspaceConf = path31.resolve(conf.get("workspace-prefix"), ".npmrc");
         warnings.push(conf.addFile(workspaceConf, "workspace"));
       }
       warnings.push(conf.addFile(trustedUserconfig, "user"));
@@ -4342,8 +4342,8 @@ var require_registry_auth_token = __commonJS({
       const token = replaceEnvironmentVariable(npmrc.get("_auth"));
       return { token, type: "Basic" };
     }
-    function normalizePath(path30) {
-      return path30[path30.length - 1] === "/" ? path30 : path30 + "/";
+    function normalizePath(path31) {
+      return path31[path31.length - 1] === "/" ? path31 : path31 + "/";
     }
     function getAuthInfoForUrl(regUrl, npmrc) {
       const bearerAuth = getBearerToken(npmrc.get(regUrl + tokenKey) || npmrc.get(regUrl + "/" + tokenKey));
@@ -6756,9 +6756,9 @@ function floatSafeRemainder(val, step) {
     return 0;
   return ratio - roundedRatio;
 }
-function defineLazy(object3, key, getter) {
+function defineLazy(object4, key, getter) {
   let value = void 0;
-  Object.defineProperty(object3, key, {
+  Object.defineProperty(object4, key, {
     get() {
       if (value === EVALUATING) {
         return void 0;
@@ -6770,7 +6770,7 @@ function defineLazy(object3, key, getter) {
       return value;
     },
     set(v) {
-      Object.defineProperty(object3, key, {
+      Object.defineProperty(object4, key, {
         value: v
         // configurable: true,
       });
@@ -6850,10 +6850,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path30) {
-  if (!path30)
+function getElementAtPath(obj, path31) {
+  if (!path31)
     return obj;
-  return path30.reduce((acc, key) => acc?.[key], obj);
+  return path31.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys2 = Object.keys(promisesObj);
@@ -7112,11 +7112,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path30, issues) {
+function prefixIssues(path31, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path30);
+    iss.path.unshift(path31);
     return iss;
   });
 }
@@ -7649,16 +7649,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path30 = []) => {
+  const processError = (error63, path31 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path30, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path31, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path30, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path31, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path30, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path31, ...issue2.path]);
       } else {
-        const fullpath = [...path30, ...issue2.path];
+        const fullpath = [...path31, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -7697,17 +7697,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result5 = { errors: [] };
-  const processError = (error63, path30 = []) => {
+  const processError = (error63, path31 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path30, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path31, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path30, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path31, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path30, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path31, ...issue2.path]);
       } else {
-        const fullpath = [...path30, ...issue2.path];
+        const fullpath = [...path31, ...issue2.path];
         if (fullpath.length === 0) {
           result5.errors.push(mapper(issue2));
           continue;
@@ -7746,8 +7746,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path30 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path30) {
+  const path31 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path31) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -22432,8 +22432,8 @@ function foldObjects(members2) {
   }
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
-  for (const object3 of objects) {
-    for (const key in object3.properties) {
+  for (const object4 of objects) {
+    for (const key in object4.properties) {
       if (Object.prototype.hasOwnProperty.call(properties, key))
         continue;
       const parts = [];
@@ -22447,18 +22447,18 @@ function foldObjects(members2) {
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
       assignProp(properties, key, merged);
     }
-    for (const key of object3.required ?? [])
+    for (const key of object4.required ?? [])
       required2.add(key);
   }
   const folded = { type: "object", properties };
   if (required2.size)
     folded.required = [...required2];
-  if (objects.every((object3) => object3.additionalProperties === false)) {
+  if (objects.every((object4) => object4.additionalProperties === false)) {
     folded.additionalProperties = false;
   } else {
     const constraints = [];
-    for (const object3 of objects) {
-      const constraint = undeclaredConstraint(object3);
+    for (const object4 of objects) {
+      const constraint = undeclaredConstraint(object4);
       if (constraint && !constraints.some((seen) => JSON.stringify(seen) === JSON.stringify(constraint)))
         constraints.push(constraint);
     }
@@ -25779,13 +25779,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path30 = ref.slice(1).split("/").filter(Boolean);
-  if (path30.length === 0) {
+  const path31 = ref.slice(1).split("/").filter(Boolean);
+  if (path31.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path30[0] === defsKey) {
-    const key = path30[1] === void 0 ? void 0 : decodeJSONPointerSegment(path30[1]);
+  if (path31[0] === defsKey) {
+    const key = path31[1] === void 0 ? void 0 : decodeJSONPointerSegment(path31[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -28642,12 +28642,12 @@ async function readSubscriptions() {
   }
 }
 async function saveSubscriptions(subs) {
-  const path30 = stateFile();
-  await fs7.mkdir(dirname2(path30), { recursive: true, mode: 448 });
-  const tmp = path30 + "." + randomUUID2();
+  const path31 = stateFile();
+  await fs7.mkdir(dirname2(path31), { recursive: true, mode: 448 });
+  const tmp = path31 + "." + randomUUID2();
   try {
     await fs7.writeFile(tmp, JSON.stringify(subs), { mode: 384, flag: "wx" });
-    await fs7.rename(tmp, path30);
+    await fs7.rename(tmp, path31);
   } finally {
     await fs7.rm(tmp, { force: true });
   }
@@ -32014,8 +32014,8 @@ var require_utils2 = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path30) {
-      let input2 = path30;
+    function removeDotSegments(path31) {
+      let input2 = path31;
       const output3 = [];
       let nextSlash = -1;
       let len = 0;
@@ -32089,11 +32089,11 @@ var require_utils2 = __commonJS({
       }
       return output3.join("");
     }
-    function removeDotSegmentsRelative(path30) {
-      if (path30 === "" || path30[0] === "/") {
-        return removeDotSegments(path30);
+    function removeDotSegmentsRelative(path31) {
+      if (path31 === "" || path31[0] === "/") {
+        return removeDotSegments(path31);
       }
-      const segments = path30.split("/");
+      const segments = path31.split("/");
       const last = segments.length - 1;
       const output3 = [];
       let trailingDirectory = false;
@@ -32456,8 +32456,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path30 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path30 && path30 !== "/" ? path30 : void 0;
+        const path31 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path31 && path31 !== "/" ? path31 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -39511,8 +39511,8 @@ var init_deadline = __esm({
 
 // src/tools/memoryStore.ts
 import { randomBytes as randomBytes5 } from "node:crypto";
-function isMemoryPath(path30) {
-  return path30.startsWith("memory://");
+function isMemoryPath(path31) {
+  return path31.startsWith("memory://");
 }
 function scope() {
   const context = requestContextStorage.getStore();
@@ -39521,9 +39521,9 @@ function scope() {
   for (const [key, entry] of entries) if (!entry.token && now - entry.touched >= TTL_MS) entries.delete(key);
   return JSON.stringify([context.provider, context.organizationId, context.subjectId, context.conversationId]);
 }
-function validate4(path30) {
-  if (!isMemoryPath(path30)) throw new Error("Invalid memory path");
-  const raw = path30.slice("memory://".length);
+function validate4(path31) {
+  if (!isMemoryPath(path31)) throw new Error("Invalid memory path");
+  const raw = path31.slice("memory://".length);
   const key = raw.endsWith("/") ? raw.slice(0, -1) : raw;
   if (Buffer.byteLength(raw) > 1024 || /[\\%?#\x00-\x1f\x7f]/.test(raw) || raw && (!key || key.split("/").some((s) => !s || s === "." || s === "..") || key.split("/").length > 32))
     throw new Error("Invalid memory path");
@@ -39596,15 +39596,15 @@ function ensureParents(entry, name, now, includeSelf = false) {
     if (!entry.dirs.has(dir)) entry.dirs.set(dir, now);
   }
 }
-function readMemory(path30) {
-  const key = validate4(path30);
+function readMemory(path31) {
+  const key = validate4(path31);
   const file2 = workspace()?.files.get(key);
-  if (!key || path30.endsWith("/") || !file2) throw new Error("Memory file not found; create it with write()");
+  if (!key || path31.endsWith("/") || !file2) throw new Error("Memory file not found; create it with write()");
   return file2.text;
 }
-function writeMemory(path30, text) {
-  const name = validate4(path30);
-  if (!name || path30.endsWith("/")) throw new Error("Expected memory file");
+function writeMemory(path31, text) {
+  const name = validate4(path31);
+  if (!name || path31.endsWith("/")) throw new Error("Expected memory file");
   const bytes = Buffer.byteLength(text);
   if (bytes > MAX_BYTES) throw new Error("Memory file exceeds 16 KiB");
   mutate((entry, now) => {
@@ -39614,28 +39614,28 @@ function writeMemory(path30, text) {
     entry.files.set(name, { text, modifiedAt: now });
   });
 }
-function mkdirMemory(path30) {
-  const name = validate4(path30);
+function mkdirMemory(path31) {
+  const name = validate4(path31);
   if (!name) {
     assertWritable(scope());
     return;
   }
   mutate((entry, now) => ensureParents(entry, name, now, true));
 }
-function statMemory(path30) {
-  const name = validate4(path30), entry = workspace();
+function statMemory(path31) {
+  const name = validate4(path31), entry = workspace();
   const file2 = entry?.files.get(name);
-  if (file2 && !path30.endsWith("/")) return { type: "file", size: Buffer.byteLength(file2.text), modifiedAt: file2.modifiedAt };
+  if (file2 && !path31.endsWith("/")) return { type: "file", size: Buffer.byteLength(file2.text), modifiedAt: file2.modifiedAt };
   const modifiedAt = entry?.dirs.get(name);
   if (!name || modifiedAt !== void 0) return { type: "directory", size: null, modifiedAt: modifiedAt ?? null };
   throw new Error("Memory path not found");
 }
-function removeMemory(path30, recursive2 = false) {
-  const name = validate4(path30);
+function removeMemory(path31, recursive2 = false) {
+  const name = validate4(path31);
   if (!name) throw new Error("Cannot remove memory root");
   mutate((entry) => {
     const file2 = entry.files.get(name);
-    if (file2 && !path30.endsWith("/")) {
+    if (file2 && !path31.endsWith("/")) {
       entry.bytes -= Buffer.byteLength(file2.text);
       entry.files.delete(name);
       return;
@@ -39653,13 +39653,13 @@ function removeMemory(path30, recursive2 = false) {
     entry.dirs.delete(name);
   });
 }
-function moveMemory(path30, destination) {
-  const source = validate4(path30), target = validate4(destination);
+function moveMemory(path31, destination) {
+  const source = validate4(path31), target = validate4(destination);
   if (!source || !target || target.startsWith(source + "/")) throw new Error("Invalid memory move");
   mutate((entry, now) => {
     const file2 = entry.files.get(source);
     const directory = entry.dirs.has(source);
-    if (!file2 && !directory || file2 && path30.endsWith("/")) throw new Error("Memory path not found");
+    if (!file2 && !directory || file2 && path31.endsWith("/")) throw new Error("Memory path not found");
     if (file2 && destination.endsWith("/")) throw new Error("Expected memory file destination");
     if (source === target) return;
     if (entry.files.has(target) || entry.dirs.has(target)) throw new Error("Memory destination already exists");
@@ -39686,10 +39686,10 @@ function moveMemory(path30, destination) {
     }
   });
 }
-function memoryEntries(path30, filesOnly = false) {
-  const key = validate4(path30), entry = workspace();
+function memoryEntries(path31, filesOnly = false) {
+  const key = validate4(path31), entry = workspace();
   if (key && entry?.files.has(key)) {
-    if (path30.endsWith("/")) throw new Error("Expected memory directory");
+    if (path31.endsWith("/")) throw new Error("Expected memory directory");
     return [key];
   }
   if (key && !entry?.dirs.has(key)) throw new Error("Memory directory not found");
@@ -39700,10 +39700,10 @@ function memoryEntries(path30, filesOnly = false) {
   }
   return result5.sort();
 }
-function listMemory(path30) {
-  const key = validate4(path30);
+function listMemory(path31) {
+  const key = validate4(path31);
   const prefix = key ? key + "/" : "";
-  const entries3 = memoryEntries(path30);
+  const entries3 = memoryEntries(path31);
   if (entries3.includes(key)) throw new Error("Expected memory directory");
   return [...new Set(entries3.map((name) => {
     const relative2 = name.slice(prefix.length);
@@ -40980,7 +40980,7 @@ var require_windows = __commonJS({
     module2.exports = isexe;
     isexe.sync = sync;
     var fs29 = __require("fs");
-    function checkPathExt(path30, options2) {
+    function checkPathExt(path31, options2) {
       var pathext = options2.pathExt !== void 0 ? options2.pathExt : process.env.PATHEXT;
       if (!pathext) {
         return true;
@@ -40991,25 +40991,25 @@ var require_windows = __commonJS({
       }
       for (var i2 = 0; i2 < pathext.length; i2++) {
         var p = pathext[i2].toLowerCase();
-        if (p && path30.substr(-p.length).toLowerCase() === p) {
+        if (p && path31.substr(-p.length).toLowerCase() === p) {
           return true;
         }
       }
       return false;
     }
-    function checkStat(stat4, path30, options2) {
+    function checkStat(stat4, path31, options2) {
       if (!stat4.isSymbolicLink() && !stat4.isFile()) {
         return false;
       }
-      return checkPathExt(path30, options2);
+      return checkPathExt(path31, options2);
     }
-    function isexe(path30, options2, cb) {
-      fs29.stat(path30, function(er, stat4) {
-        cb(er, er ? false : checkStat(stat4, path30, options2));
+    function isexe(path31, options2, cb) {
+      fs29.stat(path31, function(er, stat4) {
+        cb(er, er ? false : checkStat(stat4, path31, options2));
       });
     }
-    function sync(path30, options2) {
-      return checkStat(fs29.statSync(path30), path30, options2);
+    function sync(path31, options2) {
+      return checkStat(fs29.statSync(path31), path31, options2);
     }
   }
 });
@@ -41020,13 +41020,13 @@ var require_mode = __commonJS({
     module2.exports = isexe;
     isexe.sync = sync;
     var fs29 = __require("fs");
-    function isexe(path30, options2, cb) {
-      fs29.stat(path30, function(er, stat4) {
+    function isexe(path31, options2, cb) {
+      fs29.stat(path31, function(er, stat4) {
         cb(er, er ? false : checkStat(stat4, options2));
       });
     }
-    function sync(path30, options2) {
-      return checkStat(fs29.statSync(path30), options2);
+    function sync(path31, options2) {
+      return checkStat(fs29.statSync(path31), options2);
     }
     function checkStat(stat4, options2) {
       return stat4.isFile() && checkMode(stat4, options2);
@@ -41059,7 +41059,7 @@ var require_isexe = __commonJS({
     }
     module2.exports = isexe;
     isexe.sync = sync;
-    function isexe(path30, options2, cb) {
+    function isexe(path31, options2, cb) {
       if (typeof options2 === "function") {
         cb = options2;
         options2 = {};
@@ -41069,7 +41069,7 @@ var require_isexe = __commonJS({
           throw new TypeError("callback not provided");
         }
         return new Promise(function(resolve6, reject) {
-          isexe(path30, options2 || {}, function(er, is) {
+          isexe(path31, options2 || {}, function(er, is) {
             if (er) {
               reject(er);
             } else {
@@ -41078,7 +41078,7 @@ var require_isexe = __commonJS({
           });
         });
       }
-      core(path30, options2 || {}, function(er, is) {
+      core(path31, options2 || {}, function(er, is) {
         if (er) {
           if (er.code === "EACCES" || options2 && options2.ignoreErrors) {
             er = null;
@@ -41088,9 +41088,9 @@ var require_isexe = __commonJS({
         cb(er, is);
       });
     }
-    function sync(path30, options2) {
+    function sync(path31, options2) {
       try {
-        return core.sync(path30, options2 || {});
+        return core.sync(path31, options2 || {});
       } catch (er) {
         if (options2 && options2.ignoreErrors || er.code === "EACCES") {
           return false;
@@ -41106,7 +41106,7 @@ var require_isexe = __commonJS({
 var require_which = __commonJS({
   "node_modules/which/which.js"(exports2, module2) {
     var isWindows2 = process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var COLON = isWindows2 ? ";" : ":";
     var isexe = require_isexe();
     var getNotFoundError = (cmd) => Object.assign(new Error(`not found: ${cmd}`), { code: "ENOENT" });
@@ -41144,7 +41144,7 @@ var require_which = __commonJS({
           return opt.all && found.length ? resolve6(found) : reject(getNotFoundError(cmd));
         const ppRaw = pathEnv[i2];
         const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
-        const pCmd = path30.join(pathPart, cmd);
+        const pCmd = path31.join(pathPart, cmd);
         const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
         resolve6(subStep(p, i2, 0));
       });
@@ -41171,7 +41171,7 @@ var require_which = __commonJS({
       for (let i2 = 0; i2 < pathEnv.length; i2++) {
         const ppRaw = pathEnv[i2];
         const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
-        const pCmd = path30.join(pathPart, cmd);
+        const pCmd = path31.join(pathPart, cmd);
         const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
         for (let j = 0; j < pathExt.length; j++) {
           const cur = p + pathExt[j];
@@ -41219,7 +41219,7 @@ var require_path_key = __commonJS({
 var require_resolveCommand = __commonJS({
   "node_modules/cross-spawn/lib/util/resolveCommand.js"(exports2, module2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var which = require_which();
     var getPathKey = require_path_key();
     function getPathExt(env5) {
@@ -41241,7 +41241,7 @@ var require_resolveCommand = __commonJS({
       try {
         resolved = which.sync(parsed.command, {
           path: env5[getPathKey({ env: env5 })],
-          pathExt: withoutPathExt ? path30.delimiter : getPathExt(env5)
+          pathExt: withoutPathExt ? path31.delimiter : getPathExt(env5)
         });
       } catch (e) {
       } finally {
@@ -41250,7 +41250,7 @@ var require_resolveCommand = __commonJS({
         }
       }
       if (resolved) {
-        resolved = path30.resolve(hasCustomCwd ? parsed.options.cwd : "", resolved);
+        resolved = path31.resolve(hasCustomCwd ? parsed.options.cwd : "", resolved);
       }
       return resolved;
     }
@@ -41337,8 +41337,8 @@ var require_shebang_command = __commonJS({
       if (!match) {
         return null;
       }
-      const [path30, argument] = match[0].replace(/#! ?/, "").split(" ");
-      const binary = path30.split("/").pop();
+      const [path31, argument] = match[0].replace(/#! ?/, "").split(" ");
+      const binary = path31.split("/").pop();
       if (binary === "env") {
         return argument;
       }
@@ -41379,7 +41379,7 @@ var require_readShebang = __commonJS({
 var require_parse2 = __commonJS({
   "node_modules/cross-spawn/lib/parse.js"(exports2, module2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var resolveCommand = require_resolveCommand();
     var escape2 = require_escape();
     var readShebang = require_readShebang();
@@ -41413,7 +41413,7 @@ var require_parse2 = __commonJS({
       const commandFile = detectShebang(parsed);
       const needsShell = !isExecutableRegExp.test(commandFile);
       if (parsed.options.forceShell || needsShell) {
-        parsed.command = path30.normalize(parsed.command);
+        parsed.command = path31.normalize(parsed.command);
         if (isBatchFile(parsed, commandFile)) {
           parsed.command = escape2.batchCommand(parsed.command);
           parsed.args = parsed.args.map((arg) => escape2.batchArgument(arg));
@@ -41508,7 +41508,7 @@ var require_cross_spawn = __commonJS({
     var cp = __require("child_process");
     var parse6 = require_parse2();
     var enoent = require_enoent();
-    function spawn8(command, args2, options2) {
+    function spawn9(command, args2, options2) {
       const parsed = parse6(command, args2, options2);
       const spawned = cp.spawn(parsed.command, parsed.args, parsed.options);
       enoent.hookChildProcess(spawned, parsed);
@@ -41520,8 +41520,8 @@ var require_cross_spawn = __commonJS({
       result5.error = result5.error || enoent.verifyENOENTSync(result5.status, parsed);
       return result5;
     }
-    module2.exports = spawn8;
-    module2.exports.spawn = spawn8;
+    module2.exports = spawn9;
+    module2.exports.spawn = spawn9;
     module2.exports.sync = spawnSync6;
     module2.exports._parse = parse6;
     module2.exports._enoent = enoent;
@@ -41550,7 +41550,7 @@ var require_strip_final_newline = __commonJS({
 var require_npm_run_path = __commonJS({
   "node_modules/run-jxa/node_modules/npm-run-path/index.js"(exports2, module2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var pathKey2 = require_path_key();
     var npmRunPath2 = (options2) => {
       options2 = {
@@ -41560,16 +41560,16 @@ var require_npm_run_path = __commonJS({
         ...options2
       };
       let previous;
-      let cwdPath = path30.resolve(options2.cwd);
+      let cwdPath = path31.resolve(options2.cwd);
       const result5 = [];
       while (previous !== cwdPath) {
-        result5.push(path30.join(cwdPath, "node_modules/.bin"));
+        result5.push(path31.join(cwdPath, "node_modules/.bin"));
         previous = cwdPath;
-        cwdPath = path30.resolve(cwdPath, "..");
+        cwdPath = path31.resolve(cwdPath, "..");
       }
-      const execPathDir = path30.resolve(options2.cwd, options2.execPath, "..");
+      const execPathDir = path31.resolve(options2.cwd, options2.execPath, "..");
       result5.push(execPathDir);
-      return result5.concat(options2.path).join(path30.delimiter);
+      return result5.concat(options2.path).join(path31.delimiter);
     };
     module2.exports = npmRunPath2;
     module2.exports.default = npmRunPath2;
@@ -41579,9 +41579,9 @@ var require_npm_run_path = __commonJS({
         ...options2
       };
       const env5 = { ...options2.env };
-      const path31 = pathKey2({ env: env5 });
-      options2.path = env5[path31];
-      env5[path31] = module2.exports(options2);
+      const path32 = pathKey2({ env: env5 });
+      options2.path = env5[path32];
+      env5[path32] = module2.exports(options2);
       return env5;
     };
   }
@@ -42763,7 +42763,7 @@ var require_command = __commonJS({
 var require_execa = __commonJS({
   "node_modules/run-jxa/node_modules/execa/index.js"(exports2, module2) {
     "use strict";
-    var path30 = __require("path");
+    var path31 = __require("path");
     var childProcess3 = __require("child_process");
     var crossSpawn2 = require_cross_spawn();
     var stripFinalNewline2 = require_strip_final_newline();
@@ -42805,7 +42805,7 @@ var require_execa = __commonJS({
       };
       options2.env = getEnv2(options2);
       options2.stdio = normalizeStdio(options2);
-      if (process.platform === "win32" && path30.basename(file2, ".exe") === "cmd") {
+      if (process.platform === "win32" && path31.basename(file2, ".exe") === "cmd") {
         args2.unshift("/q");
       }
       return { file: file2, args: args2, options: options2, parsed };
@@ -43406,12 +43406,12 @@ async function readClipboardImages() {
     const resultPaths = [];
     const usedNames = /* @__PURE__ */ new Set();
     for (let index = 0; index < objects.count; index++) {
-      const object3 = objects.objectAtIndex(index);
+      const object4 = objects.objectAtIndex(index);
       let image = null;
       let filename = `clipboard-image-${index}.png`;
-      if (object3.isKindOfClass($.NSURL)) {
-        image = $.NSImage.alloc.initWithContentsOfURL(object3);
-        const lastPathComponent = ObjC.unwrap(object3.lastPathComponent);
+      if (object4.isKindOfClass($.NSURL)) {
+        image = $.NSImage.alloc.initWithContentsOfURL(object4);
+        const lastPathComponent = ObjC.unwrap(object4.lastPathComponent);
         if (lastPathComponent && lastPathComponent !== "") {
           const nameWithoutExt = lastPathComponent.replace(/\.[^/.]+$/, "");
           filename = `${nameWithoutExt}.png`;
@@ -43421,8 +43421,8 @@ async function readClipboardImages() {
             counter++;
           }
         }
-      } else if (object3.isKindOfClass($.NSImage)) {
-        image = object3;
+      } else if (object4.isKindOfClass($.NSImage)) {
+        image = object4;
       }
       if (!image) {
         continue;
@@ -43449,7 +43449,7 @@ async function writeClipboardImages(filePaths) {
   if (process15.platform !== "darwin") {
     return;
   }
-  const paths = filePaths.map((path30) => path30 instanceof URL ? fileURLToPath3(path30) : path30);
+  const paths = filePaths.map((path31) => path31 instanceof URL ? fileURLToPath3(path31) : path31);
   await runJxa((...paths2) => {
     ObjC.import("AppKit");
     ObjC.import("Foundation");
@@ -48490,13 +48490,13 @@ var init_output_sync = __esm({
       }
     };
     writeToFiles = (serializedResult, stdioItems, outputFiles) => {
-      for (const { path: path30, append } of stdioItems.filter(({ type }) => FILE_TYPES.has(type))) {
-        const pathString = typeof path30 === "string" ? path30 : path30.toString();
+      for (const { path: path31, append } of stdioItems.filter(({ type }) => FILE_TYPES.has(type))) {
+        const pathString = typeof path31 === "string" ? path31 : path31.toString();
         if (append || outputFiles.has(pathString)) {
-          appendFileSync(path30, serializedResult);
+          appendFileSync(path31, serializedResult);
         } else {
           outputFiles.add(pathString);
-          writeFileSync5(path30, serializedResult);
+          writeFileSync5(path31, serializedResult);
         }
       }
     };
@@ -51988,7 +51988,7 @@ var require_utils3 = __commonJS({
     var cp = __require("child_process");
     var semver3 = require_semver2();
     var isWSL = require_is_wsl();
-    var path30 = __require("path");
+    var path31 = __require("path");
     var url2 = __require("url");
     var os16 = __require("os");
     var fs29 = __require("fs");
@@ -52083,7 +52083,7 @@ var require_utils3 = __commonJS({
     function notifierExists(notifier2, cb) {
       return fs29.stat(notifier2, function(err, stat4) {
         if (!err) return cb(err, stat4.isFile());
-        if (path30.extname(notifier2)) {
+        if (path31.extname(notifier2)) {
           return cb(err, false);
         }
         return fs29.stat(notifier2 + ".exe", function(err2, stat5) {
@@ -52797,8 +52797,8 @@ var require_notificationcenter = __commonJS({
   "node_modules/node-notifier/notifiers/notificationcenter.js"(exports2, module2) {
     var utils = require_utils3();
     var Growl = require_growl();
-    var path30 = __require("path");
-    var notifier2 = path30.join(
+    var path31 = __require("path");
+    var notifier2 = path31.join(
       __dirname,
       "../vendor/mac.noindex/terminal-notifier.app/Contents/MacOS/terminal-notifier"
     );
@@ -52886,8 +52886,8 @@ var require_notificationcenter = __commonJS({
 // node_modules/node-notifier/notifiers/balloon.js
 var require_balloon = __commonJS({
   "node_modules/node-notifier/notifiers/balloon.js"(exports2, module2) {
-    var path30 = __require("path");
-    var notifier2 = path30.resolve(__dirname, "../vendor/notifu/notifu");
+    var path31 = __require("path");
+    var notifier2 = path31.resolve(__dirname, "../vendor/notifu/notifu");
     var checkGrowl = require_checkGrowl();
     var utils = require_utils3();
     var Toaster = require_toaster();
@@ -53338,8 +53338,8 @@ var init_esm_node = __esm({
 // node_modules/node-notifier/notifiers/toaster.js
 var require_toaster = __commonJS({
   "node_modules/node-notifier/notifiers/toaster.js"(exports2, module2) {
-    var path30 = __require("path");
-    var notifier2 = path30.resolve(__dirname, "../vendor/snoreToast/snoretoast");
+    var path31 = __require("path");
+    var notifier2 = path31.resolve(__dirname, "../vendor/snoreToast/snoretoast");
     var utils = require_utils3();
     var Balloon = require_balloon();
     var os16 = __require("os");
@@ -53614,9 +53614,9 @@ var init_notify = __esm({
 import os12 from "node:os";
 import { readFileSync as readFileSync3 } from "node:fs";
 import { basename } from "node:path";
-function readOptional(path30) {
+function readOptional(path31) {
   try {
-    return readFileSync3(path30, "utf8");
+    return readFileSync3(path31, "utf8");
   } catch {
     return null;
   }
@@ -53935,17 +53935,17 @@ var require_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path30) {
-      const ctrl = callVisitor(key, node2, visitor, path30);
+    function visit_(key, node2, visitor, path31) {
+      const ctrl = callVisitor(key, node2, visitor, path31);
       if (identity3.isNode(ctrl) || identity3.isPair(ctrl)) {
-        replaceNode(key, path30, ctrl);
-        return visit_(key, ctrl, visitor, path30);
+        replaceNode(key, path31, ctrl);
+        return visit_(key, ctrl, visitor, path31);
       }
       if (typeof ctrl !== "symbol") {
         if (identity3.isCollection(node2)) {
-          path30 = Object.freeze(path30.concat(node2));
+          path31 = Object.freeze(path31.concat(node2));
           for (let i2 = 0; i2 < node2.items.length; ++i2) {
-            const ci = visit_(i2, node2.items[i2], visitor, path30);
+            const ci = visit_(i2, node2.items[i2], visitor, path31);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -53956,13 +53956,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity3.isPair(node2)) {
-          path30 = Object.freeze(path30.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path30);
+          path31 = Object.freeze(path31.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path31);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path30);
+          const cv = visit_("value", node2.value, visitor, path31);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -53983,17 +53983,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path30) {
-      const ctrl = await callVisitor(key, node2, visitor, path30);
+    async function visitAsync_(key, node2, visitor, path31) {
+      const ctrl = await callVisitor(key, node2, visitor, path31);
       if (identity3.isNode(ctrl) || identity3.isPair(ctrl)) {
-        replaceNode(key, path30, ctrl);
-        return visitAsync_(key, ctrl, visitor, path30);
+        replaceNode(key, path31, ctrl);
+        return visitAsync_(key, ctrl, visitor, path31);
       }
       if (typeof ctrl !== "symbol") {
         if (identity3.isCollection(node2)) {
-          path30 = Object.freeze(path30.concat(node2));
+          path31 = Object.freeze(path31.concat(node2));
           for (let i2 = 0; i2 < node2.items.length; ++i2) {
-            const ci = await visitAsync_(i2, node2.items[i2], visitor, path30);
+            const ci = await visitAsync_(i2, node2.items[i2], visitor, path31);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -54004,13 +54004,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity3.isPair(node2)) {
-          path30 = Object.freeze(path30.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path30);
+          path31 = Object.freeze(path31.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path31);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path30);
+          const cv = await visitAsync_("value", node2.value, visitor, path31);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -54037,23 +54037,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path30) {
+    function callVisitor(key, node2, visitor, path31) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path30);
+        return visitor(key, node2, path31);
       if (identity3.isMap(node2))
-        return visitor.Map?.(key, node2, path30);
+        return visitor.Map?.(key, node2, path31);
       if (identity3.isSeq(node2))
-        return visitor.Seq?.(key, node2, path30);
+        return visitor.Seq?.(key, node2, path31);
       if (identity3.isPair(node2))
-        return visitor.Pair?.(key, node2, path30);
+        return visitor.Pair?.(key, node2, path31);
       if (identity3.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path30);
+        return visitor.Scalar?.(key, node2, path31);
       if (identity3.isAlias(node2))
-        return visitor.Alias?.(key, node2, path30);
+        return visitor.Alias?.(key, node2, path31);
       return void 0;
     }
-    function replaceNode(key, path30, node2) {
-      const parent = path30[path30.length - 1];
+    function replaceNode(key, path31, node2) {
+      const parent = path31[path31.length - 1];
       if (identity3.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity3.isPair(parent)) {
@@ -54665,10 +54665,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity3 = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path30, value) {
+    function collectionFromPath(schema, path31, value) {
       let v = value;
-      for (let i2 = path30.length - 1; i2 >= 0; --i2) {
-        const k = path30[i2];
+      for (let i2 = path31.length - 1; i2 >= 0; --i2) {
+        const k = path31[i2];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a2 = [];
           a2[k] = v;
@@ -54687,7 +54687,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path30) => path30 == null || typeof path30 === "object" && !!path30[Symbol.iterator]().next().done;
+    var isEmptyPath = (path31) => path31 == null || typeof path31 === "object" && !!path31[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -54717,11 +54717,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path30, value) {
-        if (isEmptyPath(path30))
+      addIn(path31, value) {
+        if (isEmptyPath(path31))
           this.add(value);
         else {
-          const [key, ...rest] = path30;
+          const [key, ...rest] = path31;
           const node2 = this.get(key, true);
           if (identity3.isCollection(node2))
             node2.addIn(rest, value);
@@ -54735,8 +54735,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path30) {
-        const [key, ...rest] = path30;
+      deleteIn(path31) {
+        const [key, ...rest] = path31;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -54750,8 +54750,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path30, keepScalar) {
-        const [key, ...rest] = path30;
+      getIn(path31, keepScalar) {
+        const [key, ...rest] = path31;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity3.isScalar(node2) ? node2.value : node2;
@@ -54769,8 +54769,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path30) {
-        const [key, ...rest] = path30;
+      hasIn(path31) {
+        const [key, ...rest] = path31;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -54780,8 +54780,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path30, value) {
-        const [key, ...rest] = path30;
+      setIn(path31, value) {
+        const [key, ...rest] = path31;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -57296,9 +57296,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path30, value) {
+      addIn(path31, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path30, value);
+          this.contents.addIn(path31, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -57373,14 +57373,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path30) {
-        if (Collection.isEmptyPath(path30)) {
+      deleteIn(path31) {
+        if (Collection.isEmptyPath(path31)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path30) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path31) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -57395,10 +57395,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path30, keepScalar) {
-        if (Collection.isEmptyPath(path30))
+      getIn(path31, keepScalar) {
+        if (Collection.isEmptyPath(path31))
           return !keepScalar && identity3.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity3.isCollection(this.contents) ? this.contents.getIn(path30, keepScalar) : void 0;
+        return identity3.isCollection(this.contents) ? this.contents.getIn(path31, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -57409,10 +57409,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path30) {
-        if (Collection.isEmptyPath(path30))
+      hasIn(path31) {
+        if (Collection.isEmptyPath(path31))
           return this.contents !== void 0;
-        return identity3.isCollection(this.contents) ? this.contents.hasIn(path30) : false;
+        return identity3.isCollection(this.contents) ? this.contents.hasIn(path31) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -57429,13 +57429,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path30, value) {
-        if (Collection.isEmptyPath(path30)) {
+      setIn(path31, value) {
+        if (Collection.isEmptyPath(path31)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path30), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path31), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path30, value);
+          this.contents.setIn(path31, value);
         }
       }
       /**
@@ -59396,9 +59396,9 @@ var require_cst_visit = __commonJS({
     visit2.BREAK = BREAK;
     visit2.SKIP = SKIP;
     visit2.REMOVE = REMOVE;
-    visit2.itemAtPath = (cst, path30) => {
+    visit2.itemAtPath = (cst, path31) => {
       let item = cst;
-      for (const [field, index] of path30) {
+      for (const [field, index] of path31) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -59407,23 +59407,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit2.parentCollection = (cst, path30) => {
-      const parent = visit2.itemAtPath(cst, path30.slice(0, -1));
-      const field = path30[path30.length - 1][0];
+    visit2.parentCollection = (cst, path31) => {
+      const parent = visit2.itemAtPath(cst, path31.slice(0, -1));
+      const field = path31[path31.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path30, item, visitor) {
-      let ctrl = visitor(item, path30);
+    function _visit(path31, item, visitor) {
+      let ctrl = visitor(item, path31);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i2 = 0; i2 < token.items.length; ++i2) {
-            const ci = _visit(Object.freeze(path30.concat([[field, i2]])), token.items[i2], visitor);
+            const ci = _visit(Object.freeze(path31.concat([[field, i2]])), token.items[i2], visitor);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -59434,10 +59434,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path30);
+            ctrl = ctrl(item, path31);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path30) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path31) : ctrl;
     }
     exports2.visit = visit2;
   }
@@ -61459,13 +61459,13 @@ function storeResult(text) {
   totalBytes += bytes;
   return `result://${id2}`;
 }
-function isResultPath(path30) {
-  return path30.startsWith("result://");
+function isResultPath(path31) {
+  return path31.startsWith("result://");
 }
-function readResult(path30) {
-  if (!/^result:\/\/[0-9a-f-]{36}$/.test(path30)) throw new Error("Invalid virtual result path");
+function readResult(path31) {
+  if (!/^result:\/\/[0-9a-f-]{36}$/.test(path31)) throw new Error("Invalid virtual result path");
   prune();
-  const id2 = path30.slice("result://".length);
+  const id2 = path31.slice("result://".length);
   const entry = entries2.get(id2);
   if (!entry) throw new Error("Virtual result not found or expired");
   entries2.delete(id2);
@@ -61487,14 +61487,35 @@ var init_resultStore = __esm({
 // src/runtime/processTree.ts
 import { spawn as spawn3 } from "node:child_process";
 import { join as join7 } from "node:path";
-function killProcessTree(pid) {
+function runtimeDiagnostic(event, fields) {
+  if (process.env.TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS !== "1") return;
+  try {
+    process.stderr.write("[tt-runtime-diagnostic] " + JSON.stringify({ event, at: Date.now(), ...fields }) + "\n");
+  } catch {
+  }
+}
+function killProcessTree(pid, onResult) {
   if (process.platform === "win32") {
     const killer = spawn3(
       join7(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
       ["/F", "/T", "/PID", String(pid)],
       { stdio: "ignore", detached: true, windowsHide: true }
     );
-    killer.once("error", () => {
+    runtimeDiagnostic("taskkill.requested", { pid });
+    killer.once("spawn", () => runtimeDiagnostic("taskkill.spawn", { pid, killerPid: killer.pid }));
+    let reported = false;
+    const report = (succeeded) => {
+      if (reported) return;
+      reported = true;
+      onResult?.(succeeded);
+    };
+    killer.once("error", (error62) => {
+      runtimeDiagnostic("taskkill.error", { pid, code: error62.code });
+      report(false);
+    });
+    killer.once("close", (code, signal) => {
+      runtimeDiagnostic("taskkill.close", { pid, code, signal });
+      report(code === 0);
     });
     killer.unref();
   } else {
@@ -61511,6 +61532,210 @@ function killProcessTree(pid) {
 var init_processTree = __esm({
   "src/runtime/processTree.ts"() {
     "use strict";
+  }
+});
+
+// src/runtime/windowsJobRunner.ts
+import { spawn as spawn4 } from "node:child_process";
+import { randomBytes as randomBytes6 } from "node:crypto";
+import { createConnection } from "node:net";
+import path24 from "node:path";
+function commandForRunner(options2) {
+  if (options2.shell === void 0) return { command: options2.command, args: options2.args ?? [] };
+  const shell = options2.shell;
+  if (!path24.win32.isAbsolute(shell)) throw new Error("Windows shell executable must be an absolute path");
+  return { command: shell, args: ["/d", "/s", "/c", [options2.command, ...options2.args ?? []].join(" ")] };
+}
+function connectPipe(name, deadline, sockets) {
+  return new Promise((resolve6, reject) => {
+    let settled = false;
+    let retryTimer;
+    const fail = (error62) => {
+      if (settled) return;
+      settled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      reject(error62);
+    };
+    const attempt = () => {
+      if (settled) return;
+      if (Date.now() >= deadline) return fail(new Error("Windows job runner pipe connection deadline exceeded"));
+      const socket = createConnection({ path: name, allowHalfOpen: true });
+      sockets.add(socket);
+      socket.once("connect", () => {
+        if (settled) {
+          socket.destroy();
+          return;
+        }
+        settled = true;
+        if (retryTimer) clearTimeout(retryTimer);
+        resolve6(socket);
+      });
+      socket.once("error", (error62) => {
+        sockets.delete(socket);
+        socket.destroy();
+        if (settled) return;
+        const code = error62.code;
+        if (code === "ENOENT" || code === "ECONNREFUSED" || code === "EBUSY" || code === "EPIPE") {
+          retryTimer = setTimeout(attempt, Math.min(20, Math.max(1, deadline - Date.now())));
+        } else fail(error62);
+      });
+    };
+    attempt();
+  });
+}
+function object3(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Windows job runner status frame");
+  return value;
+}
+function spawnWindowsJobRunner(runnerPath, options2) {
+  if (process.platform !== "win32") throw new Error("Windows job runner is only available on Windows");
+  if (!path24.win32.isAbsolute(runnerPath)) throw new Error("Windows job runner path must be absolute");
+  const payload = commandForRunner(options2);
+  const runId = randomBytes6(16).toString("hex");
+  const base = `\\\\.\\pipe\\terminal-toolkit-job-v1-${runId}`;
+  const names = [`${base}-control`, `${base}-status`, `${base}-stdin`];
+  const child = spawn4(runnerPath, ["--run-id", runId, "--parent-pid", String(process.pid), "--", payload.command, ...payload.args], {
+    cwd: options2.cwd,
+    env: options2.env ?? process.env,
+    shell: false,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let control;
+  let status;
+  let input2;
+  let cancelRequested = false;
+  let readySeen = false;
+  let terminalSeen = false;
+  let buffer = Buffer.alloc(0);
+  let failProtocol;
+  let readyTimer;
+  let cancellationTimer;
+  let readyResolve;
+  let readyReject;
+  let terminalResolve;
+  let terminalReject;
+  const ready = new Promise((resolve6, reject) => {
+    readyResolve = resolve6;
+    readyReject = reject;
+  });
+  const terminal = new Promise((resolve6, reject) => {
+    terminalResolve = resolve6;
+    terminalReject = reject;
+  });
+  void ready.catch(() => {
+  });
+  void terminal.catch(() => {
+  });
+  const sendCancel = () => {
+    if (!control || control.destroyed) return;
+    control.write(JSON.stringify({ type: "cancel", version: protocolVersion }) + "\n", (error62) => {
+      if (error62) control?.destroy();
+    });
+  };
+  const abort = () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill();
+  };
+  failProtocol = (error62) => {
+    if (readyTimer !== void 0) clearTimeout(readyTimer);
+    if (cancellationTimer !== void 0) clearTimeout(cancellationTimer);
+    readyReject(error62);
+    terminalReject(error62);
+    abort();
+  };
+  child.once("error", (error62) => failProtocol?.(new Error(`Unable to start Windows job runner: ${error62.message}`)));
+  child.once("close", (code, signal) => {
+    if (!terminalSeen) failProtocol?.(new Error(`Windows job runner exited without verified terminal status (code=${code}, signal=${signal ?? "none"})`));
+  });
+  readyTimer = setTimeout(() => failProtocol?.(new Error("Windows job runner ready deadline exceeded")), startupLimitMs);
+  const sockets = /* @__PURE__ */ new Set();
+  const readySetup = (async () => {
+    const deadline = Date.now() + startupLimitMs;
+    try {
+      const connected = await Promise.all(names.map((name) => connectPipe(name, deadline, sockets)));
+      [control, status, input2] = connected;
+      status.on("data", (chunk) => {
+        try {
+          buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
+          if (buffer.length > maxStatusFrameBytes && !buffer.includes(10)) throw new Error("Windows job runner status frame too large");
+          for (; ; ) {
+            const newline = buffer.indexOf(10);
+            if (newline < 0) break;
+            if (newline > maxStatusFrameBytes) throw new Error("Windows job runner status frame too large");
+            const line = buffer.subarray(0, newline).toString("utf8");
+            buffer = buffer.subarray(newline + 1);
+            const frame = object3(JSON.parse(line));
+            if (!readySeen) {
+              if (frame.type !== "ready" || frame.version !== protocolVersion) throw new Error("Windows job runner sent invalid ready frame");
+              readySeen = true;
+              if (readyTimer !== void 0) clearTimeout(readyTimer);
+              readyResolve();
+              if (cancelRequested) sendCancel();
+              if (input2 && !input2.destroyed) {
+                if (options2.input === void 0) input2.end();
+                else input2.end(Buffer.from(options2.input, "utf8"));
+              }
+              continue;
+            }
+            if (frame.type === "phase" && typeof frame.command === "string" && !terminalSeen) continue;
+            if (frame.type !== "terminal" || terminalSeen) throw new Error("Windows job runner sent invalid or duplicate terminal frame");
+            if (!["normal_exit", "cancelled", "failed"].includes(String(frame.status)) || frame.exitCode !== void 0 && !Number.isInteger(frame.exitCode) || [frame.treeEmpty, frame.directSignaled, frame.stdoutDrained, frame.stderrDrained, frame.truncated].some((value) => value !== void 0 && typeof value !== "boolean")) {
+              throw new Error("Windows job runner terminal frame is incomplete");
+            }
+            terminalSeen = true;
+            if (cancellationTimer !== void 0) clearTimeout(cancellationTimer);
+            terminalResolve({
+              type: "terminal",
+              status: frame.status,
+              exitCode: frame.exitCode === void 0 ? 0 : frame.exitCode,
+              treeEmpty: frame.treeEmpty === true,
+              directSignaled: frame.directSignaled === true,
+              stdoutDrained: frame.stdoutDrained === true,
+              stderrDrained: frame.stderrDrained === true,
+              truncated: frame.truncated === true,
+              error: typeof frame.error === "string" ? frame.error : void 0
+            });
+          }
+        } catch (error62) {
+          failProtocol?.(error62 instanceof Error ? error62 : new Error(String(error62)));
+        }
+      });
+      status.on("end", () => {
+        if (!terminalSeen) failProtocol?.(new Error("Windows job runner status pipe closed before terminal status"));
+      });
+      status.on("error", (error62) => failProtocol?.(new Error(`Windows job runner status pipe error: ${error62.message}`)));
+      control.on("error", (error62) => {
+        if (!terminalSeen) failProtocol?.(new Error(`Windows job runner control pipe error: ${error62.message}`));
+      });
+      input2.on("error", () => {
+      });
+    } catch (error62) {
+      const failure2 = error62 instanceof Error ? error62 : new Error(String(error62));
+      readyReject(failure2);
+      terminalReject(failure2);
+      for (const socket of sockets) socket.destroy();
+      abort();
+    }
+  })();
+  void readySetup;
+  const cancel = () => {
+    cancelRequested = true;
+    if (readySeen) sendCancel();
+    if (cancellationTimer === void 0) {
+      cancellationTimer = setTimeout(() => failProtocol?.(new Error("Windows job runner cancellation completion deadline exceeded")), cancellationLimitMs);
+    }
+  };
+  return { child, ready, terminal, cancel, abort };
+}
+var protocolVersion, startupLimitMs, cancellationLimitMs, maxStatusFrameBytes;
+var init_windowsJobRunner = __esm({
+  "src/runtime/windowsJobRunner.ts"() {
+    "use strict";
+    protocolVersion = 1;
+    startupLimitMs = 5e3;
+    cancellationLimitMs = 1e4;
+    maxStatusFrameBytes = 64 * 1024;
   }
 });
 
@@ -61604,7 +61829,7 @@ var init_output2 = __esm({
 });
 
 // src/runtime/manager.ts
-import { spawn as spawn4 } from "node:child_process";
+import { spawn as spawn5 } from "node:child_process";
 import { randomUUID as randomUUID4 } from "node:crypto";
 import { mkdir, mkdtemp, rm as rm2 } from "node:fs/promises";
 import { homedir as homedir5 } from "node:os";
@@ -61614,19 +61839,22 @@ var init_manager = __esm({
   "src/runtime/manager.ts"() {
     "use strict";
     init_processTree();
+    init_windowsJobRunner();
     init_retention();
     init_output2();
     ExecutionManager = class {
-      constructor(root2 = join10(homedir5(), ".local", "state", "terminal-toolkit", "executions"), outputLimit = DEFAULT_OUTPUT_LIMIT, totalLimit = 1024 * 1024 * 1024, concurrency = 16) {
+      constructor(root2 = join10(homedir5(), ".local", "state", "terminal-toolkit", "executions"), outputLimit = DEFAULT_OUTPUT_LIMIT, totalLimit = 1024 * 1024 * 1024, concurrency = 16, testWindowsJobRunnerPath2) {
         this.root = root2;
         this.outputLimit = outputLimit;
         this.totalLimit = totalLimit;
         this.concurrency = concurrency;
+        this.testWindowsJobRunnerPath = testWindowsJobRunnerPath2;
       }
       root;
       outputLimit;
       totalLimit;
       concurrency;
+      testWindowsJobRunnerPath;
       entries = /* @__PURE__ */ new Map();
       directory;
       starting = 0;
@@ -61681,7 +61909,14 @@ var init_manager = __esm({
           });
         }, 6e4).unref();
         let child;
+        let windowsRunner;
+        let runnerTerminal;
         let finishing = false;
+        let observedExit;
+        let taskkillConfirmed;
+        let cancelClosureUnconfirmed = false;
+        let cancelDrainTimer;
+        let forcedDrain = false;
         let output3;
         let collectors = [];
         const info = {
@@ -61713,10 +61948,38 @@ var init_manager = __esm({
           notified = true;
           publish(status);
         };
+        const scheduleCancelledDrain = () => {
+          if (process.platform !== "win32" || windowsRunner || !observedExit || finishing || info.status !== "cancelling" || cancelDrainTimer) return;
+          cancelDrainTimer = setTimeout(() => {
+            cancelDrainTimer = void 0;
+            if (finishing || !observedExit || info.status !== "cancelling") return;
+            forcedDrain = true;
+            cancelClosureUnconfirmed = true;
+            if (output3) output3.truncated = true;
+            info.error ??= taskkillConfirmed === true ? "Cancelled execution exited and taskkill reported success, but pipe EOF and descendant termination were not confirmed; capture closed" : "Cancelled execution exited without confirmed process-tree termination or pipe EOF; capture closed";
+            runtimeDiagnostic("execution.cancelledDrain.forceClose", { executionId: id2, pid: info.pid, taskkillResult: taskkillConfirmed === void 0 ? "unknown" : taskkillConfirmed ? "success" : "nonzero" });
+            child?.stdout?.destroy();
+            child?.stderr?.destroy();
+            void finish(observedExit.code, observedExit.signal);
+          }, 750);
+        };
+        const requestTreeTermination = () => {
+          if (windowsRunner) {
+            windowsRunner.cancel();
+            return;
+          }
+          if (!child?.pid || observedExit) return;
+          killProcessTree(child.pid, (succeeded) => {
+            taskkillConfirmed = succeeded;
+            scheduleCancelledDrain();
+          });
+        };
         const execution2 = { info, directory, ready, done, cancel: () => {
           if (finishing || info.finishedAt !== void 0 || info.status === "cancelling") return;
           info.status = "cancelling";
-          if (child?.pid) killProcessTree(child.pid);
+          runtimeDiagnostic("execution.cancel", { executionId: id2, pid: child?.pid });
+          requestTreeTermination();
+          scheduleCancelledDrain();
         }, detach: () => {
           signal?.throwIfAborted();
           if (info.status === "cancelling") throw new Error("Execution cancelled");
@@ -61731,11 +61994,43 @@ var init_manager = __esm({
         const finish = async (code, exitSignal, error62) => {
           if (finishing || info.finishedAt !== void 0) return;
           finishing = true;
-          const cancelled = info.status === "cancelling";
-          info.exitCode = code;
-          info.signal = exitSignal;
+          if (cancelDrainTimer !== void 0) clearTimeout(cancelDrainTimer);
+          cancelDrainTimer = void 0;
+          let finalCode = code;
+          let finalSignal = exitSignal;
+          let runnerCancelled = false;
+          if (windowsRunner) {
+            try {
+              const terminal = await windowsRunner.terminal;
+              runnerTerminal = terminal;
+              if (terminal.status === "normal_exit" || terminal.status === "cancelled") {
+                if (code !== 0 || exitSignal !== null || !terminal.treeEmpty || !terminal.directSignaled || !terminal.stdoutDrained || !terminal.stderrDrained || terminal.truncated) {
+                  throw new Error("Windows job runner terminal status lacked verified process-tree and output completion");
+                }
+                if (terminal.status === "cancelled") {
+                  if (info.status !== "cancelling") throw new Error("Windows job runner reported unsolicited cancellation");
+                  runnerCancelled = true;
+                }
+                finalCode = terminal.exitCode;
+                finalSignal = null;
+              } else {
+                if (code !== 125 || exitSignal !== null) throw new Error("Windows job runner failure exit did not match protocol");
+                info.error ??= terminal.error ?? "Windows job runner reported unverified failure";
+                if (terminal.truncated || !terminal.stdoutDrained || !terminal.stderrDrained) output3.truncated = true;
+                finalCode = terminal.exitCode;
+                finalSignal = null;
+              }
+            } catch (failure2) {
+              info.error ??= failure2 instanceof Error ? failure2.message : String(failure2);
+              output3.truncated = true;
+            }
+          }
+          info.exitCode = finalCode;
+          info.signal = finalSignal;
           if (error62) info.error = error62.message;
+          runtimeDiagnostic("execution.finish.start", { executionId: id2, pid: info.pid, code: finalCode, signal: finalSignal });
           await Promise.all(collectors);
+          runtimeDiagnostic("execution.collectors.settled", { executionId: id2, pid: info.pid });
           if (output3) {
             try {
               await output3.close();
@@ -61747,8 +62042,10 @@ var init_manager = __esm({
             info.outputTruncated = output3.truncated;
             info.lastOutputAt = output3.lastOutputAt;
           }
-          info.status = cancelled ? "cancelled" : error62 || info.error || code !== 0 ? "failed" : "completed";
+          const cancelled = windowsRunner ? runnerCancelled : info.status === "cancelling";
+          info.status = cancelled ? cancelClosureUnconfirmed ? "failed" : "cancelled" : error62 || info.error || finalCode !== 0 ? "failed" : "completed";
           info.finishedAt = Date.now();
+          runtimeDiagnostic("execution.finished", { executionId: id2, pid: info.pid, status: info.status });
           signal?.removeEventListener("abort", onAbort);
           doneResolve();
           notify();
@@ -61768,34 +62065,70 @@ var init_manager = __esm({
           });
           if (this.closing) throw new Error("Execution manager is shutting down");
           signal?.throwIfAborted();
-          child = spawn4(options2.command, options2.args ?? [], {
-            cwd: options2.cwd,
-            shell: options2.shell,
-            detached: process.platform !== "win32",
-            windowsHide: true,
-            stdio: [options2.input === void 0 ? "ignore" : "pipe", "pipe", "pipe"]
-          });
+          if (process.platform === "win32" && this.testWindowsJobRunnerPath) {
+            runtimeDiagnostic("execution.backend.selected", { executionId: id2, backend: "windows-go-job-object" });
+            windowsRunner = spawnWindowsJobRunner(this.testWindowsJobRunnerPath, {
+              command: options2.command,
+              args: options2.args,
+              shell: options2.shell,
+              cwd: options2.cwd,
+              input: options2.input,
+              env: process.env
+            });
+            child = windowsRunner.child;
+            void windowsRunner.ready.then(() => {
+              if (info.status === "starting") info.status = "running";
+              readyResolve();
+            }, (failure2) => {
+              info.error ??= failure2.message;
+              readyReject(failure2);
+              windowsRunner?.abort();
+            });
+          } else {
+            child = spawn5(options2.command, options2.args ?? [], {
+              cwd: options2.cwd,
+              shell: options2.shell,
+              detached: process.platform !== "win32",
+              windowsHide: true,
+              stdio: [options2.input === void 0 ? "ignore" : "pipe", "pipe", "pipe"]
+            });
+          }
           const capture = (name, stream) => output3.collect(name, stream).catch((error62) => {
+            if (forcedDrain && info.status === "cancelling") return;
             info.error ??= String(error62);
-            if (child?.pid) killProcessTree(child.pid);
-          });
+            if (child?.pid && !observedExit) {
+              if (windowsRunner) {
+                info.status = "cancelling";
+                windowsRunner.cancel();
+              } else killProcessTree(child.pid);
+            }
+          }).finally(() => runtimeDiagnostic("execution.collector.done", { executionId: id2, pid: info.pid, stream: name }));
           collectors = [capture("stdout", child.stdout), capture("stderr", child.stderr)];
           child.once("spawn", () => {
             info.pid = child?.pid;
-            if (info.status !== "cancelling") info.status = "running";
-            else if (child?.pid) killProcessTree(child.pid);
-            readyResolve();
+            if (windowsRunner) {
+              if (info.status === "cancelling") windowsRunner.cancel();
+            } else {
+              if (info.status !== "cancelling") info.status = "running";
+              else requestTreeTermination();
+              readyResolve();
+            }
           });
           child.once("error", (error62) => {
             info.error = error62.message;
             readyReject(error62);
+          });
+          child.once("exit", (code, exitSignal) => {
+            observedExit = { code, signal: exitSignal };
+            runtimeDiagnostic("execution.child.exit", { executionId: id2, pid: info.pid, code, signal: exitSignal });
+            scheduleCancelledDrain();
           });
           child.once("close", (code, exitSignal) => {
             void finish(code, exitSignal);
           });
           child.stdin?.on("error", () => {
           });
-          if (options2.input !== void 0) child.stdin?.end(options2.input);
+          if (!windowsRunner && options2.input !== void 0) child.stdin?.end(options2.input);
         } catch (error62) {
           const failure2 = error62 instanceof Error ? error62 : new Error(String(error62));
           readyReject(failure2);
@@ -61980,18 +62313,21 @@ async function handleRuntimeManagement(name, args2, signal, manager = executionM
       throw new Error("Unknown runtime management tool");
   }
 }
-var metadata, executionManager, runtimeManagementNames, id, statuses, runtimeManagementDefinitions, result2;
+var metadata, testWindowsJobRunnerPath, executionManager, runtimeManagementNames, id, statuses, runtimeManagementDefinitions, result2;
 var init_runtime = __esm({
   "src/tools/runtime.ts"() {
     "use strict";
     init_zod();
     init_manager();
+    init_processTree();
     init_foreground();
     init_deadline();
     init_timeoutWarning();
     init_virtual();
     metadata = (info) => ({ ...info, paths: executionPaths(info.executionId) });
-    executionManager = new ExecutionManager();
+    testWindowsJobRunnerPath = process.platform === "win32" && process.env.NODE_ENV === "test" ? process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER : void 0;
+    runtimeDiagnostic("execution.backend.config", { platform: process.platform, testEnvironment: process.env.NODE_ENV === "test" ? 1 : 0, injectedRunner: testWindowsJobRunnerPath ? 1 : 0 });
+    executionManager = new ExecutionManager(void 0, void 0, void 0, void 0, testWindowsJobRunnerPath);
     runtimeManagementNames = ["listExecutions", "getExecution", "waitExecution", "cancelExecution", "removeExecution"];
     id = { type: "string", description: "Execution ID returned by execute" };
     statuses = ["starting", "running", "completed", "failed", "cancelling", "cancelled"];
@@ -62015,15 +62351,15 @@ import { setImmediate as yieldLoop } from "node:timers/promises";
 function executionPaths(id2) {
   return Object.fromEntries(files.map((file2) => [file2, "execution://" + id2 + "/" + file2]));
 }
-function resolveExecutionPath(path30, manager = executionManager) {
-  const match = /^execution:\/\/([0-9a-f-]{36})(?:\/(stdout|stderr|info\.json)?)?$/.exec(path30);
+function resolveExecutionPath(path31, manager = executionManager) {
+  const match = /^execution:\/\/([0-9a-f-]{36})(?:\/(stdout|stderr|info\.json)?)?$/.exec(path31);
   if (!match) throw new Error("Invalid execution path");
   const execution2 = manager.get(match[1]);
   if (!execution2?.info.background) throw new Error("Unknown background execution");
   return { execution: execution2, file: match[2] };
 }
-async function* executionLines(path30, manager = executionManager, signal) {
-  const { execution: execution2, file: file2 } = resolveExecutionPath(path30, manager);
+async function* executionLines(path31, manager = executionManager, signal) {
+  const { execution: execution2, file: file2 } = resolveExecutionPath(path31, manager);
   if (!file2) throw new Error("Expected execution file");
   if (file2 === "info.json") {
     yield* JSON.stringify({ ...execution2.info, paths: executionPaths(execution2.info.executionId) }, null, 2).split("\n");
@@ -62059,22 +62395,22 @@ async function* executionLines(path30, manager = executionManager, signal) {
     stream.destroy();
   }
 }
-function listExecutionPaths(path30, manager = executionManager) {
-  if (path30 === "execution://") return manager.list().filter((e) => e.info.background).map((e) => e.info.executionId + "/").sort();
-  const { file: file2 } = resolveExecutionPath(path30, manager);
+function listExecutionPaths(path31, manager = executionManager) {
+  if (path31 === "execution://") return manager.list().filter((e) => e.info.background).map((e) => e.info.executionId + "/").sort();
+  const { file: file2 } = resolveExecutionPath(path31, manager);
   if (file2) throw new Error("Expected execution directory");
   return [...files].sort();
 }
-async function* searchExecutionPaths(path30, pattern, signal, directoryOnly = false) {
-  if (path30 !== "execution://" && directoryOnly) {
-    for (const name of listExecutionPaths(path30)) {
+async function* searchExecutionPaths(path31, pattern, signal, directoryOnly = false) {
+  if (path31 !== "execution://" && directoryOnly) {
+    for (const name of listExecutionPaths(path31)) {
       if (signal.aborted) return;
       yield name;
     }
     return;
   }
-  const roots = path30 === "execution://" ? executionManager.list().sort((a2, b) => a2.info.executionId.localeCompare(b.info.executionId)) : [resolveExecutionPath(path30).execution];
-  const selectedFile = path30 === "execution://" ? void 0 : resolveExecutionPath(path30).file;
+  const roots = path31 === "execution://" ? executionManager.list().sort((a2, b) => a2.info.executionId.localeCompare(b.info.executionId)) : [resolveExecutionPath(path31).execution];
+  const selectedFile = path31 === "execution://" ? void 0 : resolveExecutionPath(path31).file;
   let index = 0;
   for (const execution2 of roots) {
     if (++index % 32 === 0) await yieldLoop();
@@ -62096,19 +62432,19 @@ var init_virtual = __esm({
     "use strict";
     init_runtime();
     files = ["stdout", "stderr", "info.json"];
-    isExecutionPath = (path30) => path30.startsWith("execution://");
+    isExecutionPath = (path31) => path31.startsWith("execution://");
   }
 });
 
 // src/tools/physicalProvider.ts
-import { spawn as spawn5 } from "node:child_process";
+import { spawn as spawn6 } from "node:child_process";
 import { mkdir as mkdir2, opendir, readFile as readFile4, writeFile as writeFile2, stat as stat2, lstat, realpath as realpath2, unlink, rmdir, link } from "node:fs/promises";
 import { resolve as resolve2, relative, dirname as dirname3, parse as parse4, basename as basename2, join as join13, isAbsolute, sep } from "node:path";
 import { homedir as homedir6 } from "node:os";
 async function run(binary, args2, signal, consume, allowNoMatch = false) {
   if (signal.aborted) return;
   return new Promise((done, fail) => {
-    const child = spawn5(binary, args2, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn6(binary, args2, { cwd, stdio: ["ignore", "pipe", "pipe"] });
     let pending = "", stderr = "", stopped = false, failure2;
     const stop2 = () => {
       if (!stopped) {
@@ -62178,9 +62514,9 @@ async function runSearch(names, args2, signal, consume, allowNoMatch = false) {
   }
   throw hint(names[0]);
 }
-async function mutationPath(path30) {
-  if (!path30.trim() || /[\\/]$/.test(path30) || [".", ".."].includes(basename2(path30))) throw new Error("Expected an explicit entry path without trailing separator");
-  const target = resolve2(cwd, path30);
+async function mutationPath(path31) {
+  if (!path31.trim() || /[\\/]$/.test(path31) || [".", ".."].includes(basename2(path31))) throw new Error("Expected an explicit entry path without trailing separator");
+  const target = resolve2(cwd, path31);
   if (target === parse4(target).root) throw new Error("Cannot mutate filesystem root");
   const parent = await realpath2(dirname3(target));
   const canonical = join13(parent, basename2(target));
@@ -62202,28 +62538,28 @@ var init_physicalProvider = __esm({
     hint = (name) => new Error((name === "fd" ? "fd/fdfind" : name) + " not found on PATH. Install manually: macOS: brew install " + (name === "rg" ? "ripgrep" : "fd") + "; Ubuntu/Debian: sudo apt install " + (name === "rg" ? "ripgrep" : "fd-find") + "; Termux: pkg install " + (name === "rg" ? "ripgrep" : "fd"));
     physicalProvider = {
       matches: () => true,
-      read: (path30) => ({ path: resolve2(cwd, path30) }),
-      readText: (path30) => readFile4(resolve2(cwd, path30), "utf8"),
-      async write(path30, text, signal) {
-        const target = resolve2(cwd, path30);
+      read: (path31) => ({ path: resolve2(cwd, path31) }),
+      readText: (path31) => readFile4(resolve2(cwd, path31), "utf8"),
+      async write(path31, text, signal) {
+        const target = resolve2(cwd, path31);
         await mkdir2(dirname3(target), { recursive: true });
         if (signal?.aborted) throw new Error("Tool call aborted");
         await writeFile2(target, text, "utf8");
       },
-      async mkdir(path30) {
-        await mkdir2(resolve2(cwd, path30), { recursive: true });
+      async mkdir(path31) {
+        await mkdir2(resolve2(cwd, path31), { recursive: true });
       },
-      async remove(path30, recursive2, signal) {
+      async remove(path31, recursive2, signal) {
         if (recursive2) throw new Error("Recursive physical removal is not supported; use an appropriate host tool");
-        const target = await mutationPath(path30);
+        const target = await mutationPath(path31);
         const s = await lstat(target);
         checkAbort(signal);
         if (s.isDirectory()) await rmdir(target);
         else if (s.isFile() || s.isSymbolicLink()) await unlink(target);
         else throw new Error("Expected regular file, symlink, or empty directory");
       },
-      async move(path30, destination, signal) {
-        const source = await mutationPath(path30);
+      async move(path31, destination, signal) {
+        const source = await mutationPath(path31);
         const target = await mutationPath(destination);
         const before = await lstat(source);
         if (!before.isFile()) throw new Error("Physical move supports regular files only");
@@ -62239,20 +62575,20 @@ var init_physicalProvider = __esm({
           throw new Error("Move incomplete after destination creation; inspect both paths before retrying: " + String(error62));
         }
       },
-      async stat(path30) {
-        const s = await stat2(resolve2(cwd, path30));
+      async stat(path31) {
+        const s = await stat2(resolve2(cwd, path31));
         if (!s.isFile() && !s.isDirectory()) throw new Error("Expected regular file or directory");
         return { type: s.isDirectory() ? "directory" : "file", size: s.isFile() ? s.size : null, modifiedAt: s.mtimeMs };
       },
-      async *list(path30, signal) {
-        const directory = await opendir(resolve2(cwd, path30));
+      async *list(path31, signal) {
+        const directory = await opendir(resolve2(cwd, path31));
         for await (const entry of directory) {
           if (signal.aborted) break;
           yield entry.name + (entry.isDirectory() ? "/" : "");
         }
       },
-      async nativeFind(path30, pattern, limit2, signal, consume) {
-        const target = resolve2(cwd, path30);
+      async nativeFind(path31, pattern, limit2, signal, consume) {
+        const target = resolve2(cwd, path31);
         const args2 = ["--glob", "--color=never", "--hidden", "--max-results", String(limit2)];
         if (pattern.includes("/")) {
           args2.push("--full-path");
@@ -62261,8 +62597,8 @@ var init_physicalProvider = __esm({
         args2.push("--", pattern, target);
         await runSearch(["fd", "fdfind"], args2, signal, (line) => consume(line.startsWith(target) ? relative(target, line) : line));
       },
-      async nativeGrep(path30, params, signal, consume) {
-        const target = resolve2(cwd, path30);
+      async nativeGrep(path31, params, signal, consume) {
+        const target = resolve2(cwd, path31);
         const args2 = ["--json", "--line-buffered", "--color=never", "--hidden"];
         if (params.ignoreCase) args2.push("--ignore-case");
         if (params.literal) args2.push("--fixed-strings");
@@ -62306,9 +62642,9 @@ async function* textLines(text) {
     start = end + 1;
   }
 }
-async function builtinEntries(path30, signal) {
-  if (!path30.startsWith("builtin://")) throw new Error("Invalid builtin path");
-  const raw = path30.slice("builtin://".length).replace(/\/$/, "");
+async function builtinEntries(path31, signal) {
+  if (!path31.startsWith("builtin://")) throw new Error("Invalid builtin path");
+  const raw = path31.slice("builtin://".length).replace(/\/$/, "");
   if (raw && (/[\\%?#\x00-\x1f]/.test(raw) || raw.split("/").some((s) => !s || s === "." || s === ".."))) throw new Error("Invalid builtin path");
   const entries3 = ["skills/"];
   async function walk(dir, prefix2) {
@@ -62335,16 +62671,16 @@ async function builtinEntries(path30, signal) {
   if (raw && !entries3.includes(prefix)) throw new Error("Builtin path not found");
   return selected.sort();
 }
-function virtualProvider(path30) {
-  const provider = providers.find((p) => p.matches(path30));
-  if (!provider && /^[a-z][a-z0-9+.-]*:\/\//i.test(path30)) throw new Error("Unsupported virtual path scheme");
+function virtualProvider(path31) {
+  const provider = providers.find((p) => p.matches(path31));
+  if (!provider && /^[a-z][a-z0-9+.-]*:\/\//i.test(path31)) throw new Error("Unsupported virtual path scheme");
   return provider;
 }
-function filesystemProvider(path30) {
-  return virtualProvider(path30) ?? physicalProvider;
+function filesystemProvider(path31) {
+  return virtualProvider(path31) ?? physicalProvider;
 }
-function writableProvider(path30) {
-  const provider = filesystemProvider(path30);
+function writableProvider(path31) {
+  const provider = filesystemProvider(path31);
   if (!provider.write || !provider.readText) throw new Error("Virtual paths are read-only");
   return provider;
 }
@@ -62360,75 +62696,75 @@ var init_vfs = __esm({
     matches = (name, pattern) => matchesGlob2(name.replace(/\/$/, ""), pattern) || matchesGlob2(name.replace(/\/$/, "").split("/").at(-1), pattern);
     memory = {
       matches: isMemoryPath,
-      read: (path30) => ({ buffer: Buffer.from(readMemory(path30)) }),
+      read: (path31) => ({ buffer: Buffer.from(readMemory(path31)) }),
       readText: readMemory,
       write: writeMemory,
       mkdir: mkdirMemory,
       remove: removeMemory,
       move: moveMemory,
       stat: statMemory,
-      list: (path30, signal) => values(listMemory(path30), signal),
-      find: (path30, pattern, signal) => values(memoryEntries(path30).filter((name) => matches(name, pattern)).map((name) => "memory://" + name), signal),
-      files: (path30, signal) => values(memoryEntries(path30, true).map((name) => "memory://" + name), signal),
-      lines: (path30) => textLines(readMemory(path30))
+      list: (path31, signal) => values(listMemory(path31), signal),
+      find: (path31, pattern, signal) => values(memoryEntries(path31).filter((name) => matches(name, pattern)).map((name) => "memory://" + name), signal),
+      files: (path31, signal) => values(memoryEntries(path31, true).map((name) => "memory://" + name), signal),
+      lines: (path31) => textLines(readMemory(path31))
     };
     result3 = {
       matches: isResultPath,
-      read: (path30) => ({ buffer: Buffer.from(readResult(path30)) }),
-      stat: (path30) => {
-        if (path30 === "result://") {
+      read: (path31) => ({ buffer: Buffer.from(readResult(path31)) }),
+      stat: (path31) => {
+        if (path31 === "result://") {
           listResultPaths();
           return { type: "directory", size: null, modifiedAt: null };
         }
-        return { type: "file", size: Buffer.byteLength(readResult(path30)), modifiedAt: null };
+        return { type: "file", size: Buffer.byteLength(readResult(path31)), modifiedAt: null };
       },
-      lines: (path30) => textLines(readResult(path30)),
-      list: (path30, signal) => {
-        if (path30 !== "result://") throw new Error("Expected result directory");
+      lines: (path31) => textLines(readResult(path31)),
+      list: (path31, signal) => {
+        if (path31 !== "result://") throw new Error("Expected result directory");
         return values(listResultPaths(), signal);
       },
-      files: (path30, signal) => values(path30 === "result://" ? listResultPaths().map((id2) => "result://" + id2) : [path30], signal),
-      find: (path30, pattern, signal) => {
-        if (path30 === "result://") return values(listResultPaths().filter((id2) => matches(id2, pattern)).map((id2) => path30 + id2), signal);
-        readResult(path30);
-        return values(matches(path30.slice("result://".length), pattern) ? [path30] : [], signal);
+      files: (path31, signal) => values(path31 === "result://" ? listResultPaths().map((id2) => "result://" + id2) : [path31], signal),
+      find: (path31, pattern, signal) => {
+        if (path31 === "result://") return values(listResultPaths().filter((id2) => matches(id2, pattern)).map((id2) => path31 + id2), signal);
+        readResult(path31);
+        return values(matches(path31.slice("result://".length), pattern) ? [path31] : [], signal);
       }
     };
     execution = {
       matches: isExecutionPath,
-      read: (path30) => {
-        const { execution: execution2, file: file2 } = resolveExecutionPath(path30);
+      read: (path31) => {
+        const { execution: execution2, file: file2 } = resolveExecutionPath(path31);
         if (!file2) throw new Error("Expected execution file");
         if (file2 === "info.json") return { buffer: Buffer.from(JSON.stringify({ ...execution2.info, paths: executionPaths(execution2.info.executionId) }, null, 2)) };
         const size = file2 === "stdout" ? execution2.info.stdoutSize : execution2.info.stderrSize;
         return size ? { path: join14(execution2.directory, file2), size } : { buffer: Buffer.alloc(0) };
       },
-      stat: (path30) => {
-        if (path30 === "execution://") return { type: "directory", size: null, modifiedAt: null };
-        const { execution: execution2, file: file2 } = resolveExecutionPath(path30);
+      stat: (path31) => {
+        if (path31 === "execution://") return { type: "directory", size: null, modifiedAt: null };
+        const { execution: execution2, file: file2 } = resolveExecutionPath(path31);
         if (!file2) return { type: "directory", size: null, modifiedAt: null };
         const size = file2 === "stdout" ? execution2.info.stdoutSize : file2 === "stderr" ? execution2.info.stderrSize : Buffer.byteLength(JSON.stringify({ ...execution2.info, paths: executionPaths(execution2.info.executionId) }, null, 2));
         return { type: "file", size, modifiedAt: null };
       },
-      list: (path30, signal) => searchExecutionPaths(path30, "*", signal, true),
+      list: (path31, signal) => searchExecutionPaths(path31, "*", signal, true),
       find: searchExecutionPaths,
-      files: (path30, signal) => searchExecutionPaths(path30, "*", signal),
-      lines: (path30, signal) => executionLines(path30, void 0, signal)
+      files: (path31, signal) => searchExecutionPaths(path31, "*", signal),
+      lines: (path31, signal) => executionLines(path31, void 0, signal)
     };
     builtin = {
-      matches: (path30) => path30.startsWith("builtin://"),
-      read: async (path30) => ({ path: await resolveBuiltinSkillPath(path30) }),
-      async stat(path30) {
-        const raw = path30.slice("builtin://".length).replace(/\/$/, "");
-        const entries3 = await builtinEntries(path30, new AbortController().signal);
+      matches: (path31) => path31.startsWith("builtin://"),
+      read: async (path31) => ({ path: await resolveBuiltinSkillPath(path31) }),
+      async stat(path31) {
+        const raw = path31.slice("builtin://".length).replace(/\/$/, "");
+        const entries3 = await builtinEntries(path31, new AbortController().signal);
         if (!entries3.includes(raw)) return { type: "directory", size: null, modifiedAt: null };
-        const s = await stat3(await resolveBuiltinSkillPath(path30));
+        const s = await stat3(await resolveBuiltinSkillPath(path31));
         return { type: "file", size: s.size, modifiedAt: s.mtimeMs };
       },
-      async *list(path30, signal) {
-        const raw = path30.slice("builtin://".length).replace(/\/$/, "");
+      async *list(path31, signal) {
+        const raw = path31.slice("builtin://".length).replace(/\/$/, "");
         const prefix = raw ? raw + "/" : "";
-        const entries3 = await builtinEntries(path30, signal);
+        const entries3 = await builtinEntries(path31, signal);
         if (entries3.includes(raw)) throw new Error("Expected builtin directory");
         yield* values([...new Set(entries3.map((name) => {
           const rel = name.slice(prefix.length);
@@ -62436,15 +62772,15 @@ var init_vfs = __esm({
           return slash < 0 ? rel : rel.slice(0, slash + 1);
         }))].sort(), signal);
       },
-      async *find(path30, pattern, signal) {
-        yield* values((await builtinEntries(path30, signal)).filter((name) => matches(name, pattern)).map((name) => "builtin://" + name), signal);
+      async *find(path31, pattern, signal) {
+        yield* values((await builtinEntries(path31, signal)).filter((name) => matches(name, pattern)).map((name) => "builtin://" + name), signal);
       },
-      async *files(path30, signal) {
-        yield* values((await builtinEntries(path30, signal)).filter((name) => !name.endsWith("/")).map((name) => "builtin://" + name), signal);
+      async *files(path31, signal) {
+        yield* values((await builtinEntries(path31, signal)).filter((name) => !name.endsWith("/")).map((name) => "builtin://" + name), signal);
       },
-      async *lines(path30, signal) {
+      async *lines(path31, signal) {
         if (signal.aborted) return;
-        const stream = createReadStream3(await resolveBuiltinSkillPath(path30));
+        const stream = createReadStream3(await resolveBuiltinSkillPath(path31));
         const lines = createInterface2({ input: stream, crlfDelay: Infinity });
         const abort = () => {
           lines.close();
@@ -62471,8 +62807,8 @@ function limitTextBlock(text, context, policy) {
   if (policy === "unlimited" || Buffer.byteLength(text, "utf8") <= MAX_TEXT_BLOCK_BYTES) return text;
   const status = text.includes("[search-status timedOut=true incomplete=true;") ? "\n[search-status timedOut=true incomplete=true; search stopped before completion]" : "";
   if (policy === "suppress") return `${context} exceeded the 16 KiB text block limit. ${suppressed}${status}`;
-  const path30 = storeResult(text);
-  return path30 ? `${context} exceeded 16 KiB (${Buffer.byteLength(text, "utf8")} bytes). Full text saved at ${path30}. Use read({path, offset, limit}) or grep({path, pattern}) to inspect it.${status}` : `${context} exceeded the in-memory result store capacity. Narrow the request; output was not retained.${status}`;
+  const path31 = storeResult(text);
+  return path31 ? `${context} exceeded 16 KiB (${Buffer.byteLength(text, "utf8")} bytes). Full text saved at ${path31}. Use read({path, offset, limit}) or grep({path, pattern}) to inspect it.${status}` : `${context} exceeded the in-memory result store capacity. Narrow the request; output was not retained.${status}`;
 }
 function limitCodemodeText(text) {
   return limitTextBlock(text, "Codemode text() output", "suppress");
@@ -62525,16 +62861,16 @@ async function readRange(args2, parent) {
       { type: "text", text: "" },
       { type: "text", text: "[read-metadata] " + JSON.stringify({ size, totalLines, timedOut: true, incomplete: true }) }
     ] };
-    let path30 = args2.path;
-    const source = await filesystemProvider(path30).read(path30);
+    let path31 = args2.path;
+    const source = await filesystemProvider(path31).read(path31);
     if ("buffer" in source) memory2 = source.buffer;
     else {
-      path30 = source.path;
+      path31 = source.path;
       size = source.size ?? null;
     }
     if (memory2) size = memory2.length;
     else {
-      handle = await open3(path30, constants5.O_RDONLY | constants5.O_NONBLOCK);
+      handle = await open3(path31, constants5.O_RDONLY | constants5.O_NONBLOCK);
       const stat4 = await handle.stat();
       if (!stat4.isFile()) throw new Error("Expected regular file");
       size ??= stat4.size;
@@ -62630,31 +62966,31 @@ async function handleOperatorTool(name, args2, runtimeRegistry, signal) {
   if (["mkdir", "removeFile", "moveFile", "write", "edit"].includes(name)) requireMutationBudget(name);
   switch (name) {
     case "mkdir": {
-      const { path: path30 } = external_exports.object({ path: external_exports.string() }).parse(args2);
-      const provider = filesystemProvider(path30);
+      const { path: path31 } = external_exports.object({ path: external_exports.string() }).parse(args2);
+      const provider = filesystemProvider(path31);
       if (!provider.mkdir) throw new Error("Provider does not support mkdir");
-      await provider.mkdir(path30);
-      return result4("Created directory " + path30);
+      await provider.mkdir(path31);
+      return result4("Created directory " + path31);
     }
     case "removeFile": {
-      const { path: path30, recursive: recursive2 } = external_exports.object({ path: external_exports.string(), recursive: external_exports.boolean().optional() }).parse(args2);
-      const provider = filesystemProvider(path30);
+      const { path: path31, recursive: recursive2 } = external_exports.object({ path: external_exports.string(), recursive: external_exports.boolean().optional() }).parse(args2);
+      const provider = filesystemProvider(path31);
       if (!provider.remove) throw new Error("Provider does not support removal");
-      await provider.remove(path30, recursive2 ?? false, signal);
-      return result4("Removed " + path30);
+      await provider.remove(path31, recursive2 ?? false, signal);
+      return result4("Removed " + path31);
     }
     case "moveFile": {
-      const { path: path30, destination } = external_exports.object({ path: external_exports.string(), destination: external_exports.string() }).parse(args2);
-      const provider = filesystemProvider(path30);
+      const { path: path31, destination } = external_exports.object({ path: external_exports.string(), destination: external_exports.string() }).parse(args2);
+      const provider = filesystemProvider(path31);
       if (!provider.move || provider !== filesystemProvider(destination)) throw new Error("Move requires paths in the same writable provider");
-      await provider.move(path30, destination, signal);
-      return result4("Moved " + path30 + " to " + destination);
+      await provider.move(path31, destination, signal);
+      return result4("Moved " + path31 + " to " + destination);
     }
     case "statFile": {
-      const { path: path30 } = external_exports.object({ path: external_exports.string() }).parse(args2);
-      const provider = filesystemProvider(path30);
+      const { path: path31 } = external_exports.object({ path: external_exports.string() }).parse(args2);
+      const provider = filesystemProvider(path31);
       if (!provider.stat) throw new Error("Provider does not support stat");
-      return result4(JSON.stringify(await provider.stat(path30)));
+      return result4(JSON.stringify(await provider.stat(path31)));
     }
     case "read": {
       const parsed = readSchema.parse(args2);
@@ -62768,11 +63104,11 @@ async function handleExtraOperatorTool(name, args2, parent) {
 async function search(name, args2, signal) {
   if (name === "list") {
     const params = lsSchema.parse(args2);
-    const path30 = params.path || ".";
-    const provider = filesystemProvider(path30);
+    const path31 = params.path || ".";
+    const provider = filesystemProvider(path31);
     if (!provider.list) throw new Error("Provider does not support directory listing");
     const entries3 = [];
-    for await (const entry of provider.list(path30, signal)) entries3.push(entry);
+    for await (const entry of provider.list(path31, signal)) entries3.push(entry);
     const limit2 = params.limit ?? 500;
     entries3.sort((a2, b) => {
       const x = a2.replace(/\/$/, ""), y = b.replace(/\/$/, "");
@@ -62782,8 +63118,8 @@ async function search(name, args2, signal) {
   }
   if (name === "find") {
     const params = findSchema.parse(args2);
-    const path30 = params.path || ".";
-    const provider = filesystemProvider(path30);
+    const path31 = params.path || ".";
+    const provider = filesystemProvider(path31);
     const collected = new GrepOutput();
     const limit2 = params.limit ?? 1e3;
     let count2 = 0;
@@ -62791,34 +63127,34 @@ async function search(name, args2, signal) {
       count2++;
       return collected.add(entry) && count2 < limit2;
     };
-    if (provider.nativeFind) await provider.nativeFind(path30, params.pattern, limit2, signal, consume);
+    if (provider.nativeFind) await provider.nativeFind(path31, params.pattern, limit2, signal, consume);
     else if (provider.find) {
-      for await (const entry of provider.find(path30, params.pattern, signal)) if (!consume(entry)) break;
+      for await (const entry of provider.find(path31, params.pattern, signal)) if (!consume(entry)) break;
     } else throw new Error("Provider does not support find");
     return output2(count2 ? collected.text() + (count2 >= limit2 ? "\n[entries limit reached]" : "") : "No files found matching pattern");
   }
   if (name === "grep") {
     const params = grepSchema.parse(args2);
-    const path30 = params.path || ".";
-    const provider = filesystemProvider(path30);
+    const path31 = params.path || ".";
+    const provider = filesystemProvider(path31);
     if (!provider.nativeGrep) {
       if (!provider.lines) throw new Error("Provider does not support grep");
-      const paths = provider.files ? provider.files(path30, signal) : [path30];
+      const paths = provider.files ? provider.files(path31, signal) : [path31];
       const regex2 = new RegExp(params.literal ? escapeRegex2(params.pattern) : params.pattern, params.ignoreCase ? "i" : "");
       const collected2 = new GrepOutput();
       let remaining = params.limit ?? 100;
-      for await (const path31 of paths) {
+      for await (const path32 of paths) {
         if (signal.aborted) break;
-        if (params.glob && !matchesGlob3(path31.split("/").at(-1), params.glob) && !matchesGlob3(path31.split("://")[1], params.glob)) continue;
+        if (params.glob && !matchesGlob3(path32.split("/").at(-1), params.glob) && !matchesGlob3(path32.split("://")[1], params.glob)) continue;
         const context = params.context ?? 0;
         const previous = [];
         let index = 0, last = 0, after = 0, previousBytes = 0;
         const append = (i2, line, match) => {
           if (i2 <= last) return true;
           last = i2;
-          return collected2.add(path31 + (match ? ":" : "-") + i2 + ":" + line);
+          return collected2.add(path32 + (match ? ":" : "-") + i2 + ":" + line);
         };
-        const source = provider.lines(path31, signal);
+        const source = provider.lines(path32, signal);
         for await (const line of source) {
           if (index > 0 && index % 128 === 0) await yieldLoop4();
           if (signal.aborted) return output2(collected2.text());
@@ -62847,7 +63183,7 @@ async function search(name, args2, signal) {
     const limit2 = params.limit ?? 100;
     const collected = new GrepOutput();
     let matches3 = 0;
-    await provider.nativeGrep(path30, params, signal, (file2, line, content, match) => {
+    await provider.nativeGrep(path31, params, signal, (file2, line, content, match) => {
       if (match) {
         if (matches3 >= limit2) return false;
         matches3++;
@@ -63954,16 +64290,16 @@ var socketStatus_exports = {};
 __export(socketStatus_exports, {
   socketStatus: () => socketStatus
 });
-import { createConnection as createConnection2 } from "node:net";
-async function socketStatus(path30) {
+import { createConnection as createConnection3 } from "node:net";
+async function socketStatus(path31) {
   if (process.platform === "win32") return { code: 2, message: "Unix socket status is unavailable on Windows. Check the launching client." };
   try {
-    assertSecureSocket(path30);
+    assertSecureSocket(path31);
   } catch (error62) {
     return error62.code === "ENOENT" ? unavailable : unknown2;
   }
   return new Promise((resolve6) => {
-    const socket = createConnection2(path30);
+    const socket = createConnection3(path31);
     const reader = new NdjsonReader(4096, new FrameBudget(4096));
     const timer = setTimeout(() => finish(unknown2), 1500);
     function finish(status) {
@@ -65006,10 +65342,10 @@ var init_dist = __esm({
 
 // src/setup/configFile.ts
 import * as fs26 from "node:fs";
-function readBoundedToml(path30) {
+function readBoundedToml(path31) {
   let fd;
   try {
-    fd = fs26.openSync(path30, fs26.constants.O_RDONLY | (fs26.constants.O_NONBLOCK ?? 0));
+    fd = fs26.openSync(path31, fs26.constants.O_RDONLY | (fs26.constants.O_NONBLOCK ?? 0));
   } catch (error62) {
     if (error62.code === "ENOENT") return {};
     throw error62;
@@ -65062,7 +65398,7 @@ import { randomUUID as randomUUID5 } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import * as fs27 from "fs";
 import * as os15 from "os";
-import * as path29 from "path";
+import * as path30 from "path";
 import { execSync as execSync2 } from "child_process";
 function existsOnPath(bin) {
   try {
@@ -65126,7 +65462,7 @@ function matches2(existing, desired) {
   return true;
 }
 function writeAtomic(p, text, validate6) {
-  fs27.mkdirSync(path29.dirname(p), { recursive: true });
+  fs27.mkdirSync(path30.dirname(p), { recursive: true });
   const tmp = p + ".tmp." + randomUUID5();
   const fd = fs27.openSync(tmp, "wx", 384);
   try {
@@ -65209,9 +65545,9 @@ var init_clients = __esm({
     codex = {
       name: "codex",
       label: "OpenAI Codex CLI",
-      configPath: () => path29.join(os15.homedir(), ".codex", "config.toml"),
+      configPath: () => path30.join(os15.homedir(), ".codex", "config.toml"),
       detect() {
-        return dirExists(path29.join(os15.homedir(), ".codex")) || existsOnPath("codex");
+        return dirExists(path30.join(os15.homedir(), ".codex")) || existsOnPath("codex");
       },
       install(dryRun) {
         const p = this.configPath();
@@ -65249,16 +65585,16 @@ var init_clients = __esm({
     copilot = makeMcpServersJsonAdapter({
       name: "copilot",
       label: "GitHub Copilot CLI",
-      configPath: () => path29.join(process.env.COPILOT_HOME || path29.join(os15.homedir(), ".copilot"), "mcp-config.json"),
-      detect: () => dirExists(path29.join(process.env.COPILOT_HOME || path29.join(os15.homedir(), ".copilot"))) || existsOnPath("copilot"),
+      configPath: () => path30.join(process.env.COPILOT_HOME || path30.join(os15.homedir(), ".copilot"), "mcp-config.json"),
+      detect: () => dirExists(path30.join(process.env.COPILOT_HOME || path30.join(os15.homedir(), ".copilot"))) || existsOnPath("copilot"),
       entry: { type: "local", command: SERVER_COMMAND, args: [...SERVER_ARGS], tools: ["*"] },
       restartHint: "no restart needed; copilot picks up changes immediately"
     });
     gemini = makeMcpServersJsonAdapter({
       name: "gemini",
       label: "Gemini CLI",
-      configPath: () => path29.join(os15.homedir(), ".gemini", "settings.json"),
-      detect: () => dirExists(path29.join(os15.homedir(), ".gemini")) || existsOnPath("gemini"),
+      configPath: () => path30.join(os15.homedir(), ".gemini", "settings.json"),
+      detect: () => dirExists(path30.join(os15.homedir(), ".gemini")) || existsOnPath("gemini"),
       entry: { command: SERVER_COMMAND, args: [...SERVER_ARGS], timeout: 15e3 },
       restartHint: "restart gemini to pick up the new server"
     });
@@ -65268,8 +65604,8 @@ var init_clients = __esm({
       // Claude Code reads user-scope MCP servers from ~/.claude.json (top-level
       // mcpServers key) — same file `claude mcp add --scope user` writes to.
       // ~/.claude/settings.json is for theme/hooks/permissions, not MCP servers.
-      configPath: () => path29.join(os15.homedir(), ".claude.json"),
-      detect: () => fileExists(path29.join(os15.homedir(), ".claude.json")) || dirExists(path29.join(os15.homedir(), ".claude")) || existsOnPath("claude"),
+      configPath: () => path30.join(os15.homedir(), ".claude.json"),
+      detect: () => fileExists(path30.join(os15.homedir(), ".claude.json")) || dirExists(path30.join(os15.homedir(), ".claude")) || existsOnPath("claude"),
       restartHint: "starts on next claude session"
     });
     claudeDesktop = makeMcpServersJsonAdapter({
@@ -65277,25 +65613,25 @@ var init_clients = __esm({
       label: "Claude Desktop",
       configPath: () => {
         if (process.platform === "darwin") {
-          return path29.join(os15.homedir(), "Library", "Application Support", "Claude", "claude_desktop_config.json");
+          return path30.join(os15.homedir(), "Library", "Application Support", "Claude", "claude_desktop_config.json");
         }
         if (process.platform === "win32") {
-          const appdata = process.env.APPDATA || path29.join(os15.homedir(), "AppData", "Roaming");
-          return path29.join(appdata, "Claude", "claude_desktop_config.json");
+          const appdata = process.env.APPDATA || path30.join(os15.homedir(), "AppData", "Roaming");
+          return path30.join(appdata, "Claude", "claude_desktop_config.json");
         }
-        return path29.join(os15.homedir(), ".config", "Claude", "claude_desktop_config.json");
+        return path30.join(os15.homedir(), ".config", "Claude", "claude_desktop_config.json");
       },
       detect() {
-        return dirExists(path29.dirname(this.configPath()));
+        return dirExists(path30.dirname(this.configPath()));
       },
       restartHint: "fully quit and relaunch Claude Desktop"
     });
     opencode = {
       name: "opencode",
       label: "OpenCode",
-      configPath: () => path29.join(os15.homedir(), ".config", "opencode", "opencode.json"),
+      configPath: () => path30.join(os15.homedir(), ".config", "opencode", "opencode.json"),
       detect() {
-        return dirExists(path29.join(os15.homedir(), ".config", "opencode")) || existsOnPath("opencode");
+        return dirExists(path30.join(os15.homedir(), ".config", "opencode")) || existsOnPath("opencode");
       },
       install(dryRun) {
         const p = this.configPath();
@@ -65960,12 +66296,12 @@ var disallowedKeys = /* @__PURE__ */ new Set([
   "constructor"
 ]);
 var digits = new Set("0123456789");
-function getPathSegments(path30) {
+function getPathSegments(path31) {
   const parts = [];
   let currentSegment = "";
   let currentPart = "start";
   let isIgnoring = false;
-  for (const character of path30) {
+  for (const character of path31) {
     switch (character) {
       case "\\": {
         if (currentPart === "index") {
@@ -66075,91 +66411,91 @@ function getPathSegments(path30) {
   }
   return parts;
 }
-function isStringIndex(object3, key) {
-  if (typeof key !== "number" && Array.isArray(object3)) {
+function isStringIndex(object4, key) {
+  if (typeof key !== "number" && Array.isArray(object4)) {
     const index = Number.parseInt(key, 10);
-    return Number.isInteger(index) && object3[index] === object3[key];
+    return Number.isInteger(index) && object4[index] === object4[key];
   }
   return false;
 }
-function assertNotStringIndex(object3, key) {
-  if (isStringIndex(object3, key)) {
+function assertNotStringIndex(object4, key) {
+  if (isStringIndex(object4, key)) {
     throw new Error("Cannot use string index");
   }
 }
-function getProperty(object3, path30, value) {
-  if (!isObject(object3) || typeof path30 !== "string") {
-    return value === void 0 ? object3 : value;
+function getProperty(object4, path31, value) {
+  if (!isObject(object4) || typeof path31 !== "string") {
+    return value === void 0 ? object4 : value;
   }
-  const pathArray = getPathSegments(path30);
+  const pathArray = getPathSegments(path31);
   if (pathArray.length === 0) {
     return value;
   }
   for (let index = 0; index < pathArray.length; index++) {
     const key = pathArray[index];
-    if (isStringIndex(object3, key)) {
-      object3 = index === pathArray.length - 1 ? void 0 : null;
+    if (isStringIndex(object4, key)) {
+      object4 = index === pathArray.length - 1 ? void 0 : null;
     } else {
-      object3 = object3[key];
+      object4 = object4[key];
     }
-    if (object3 === void 0 || object3 === null) {
+    if (object4 === void 0 || object4 === null) {
       if (index !== pathArray.length - 1) {
         return value;
       }
       break;
     }
   }
-  return object3 === void 0 ? value : object3;
+  return object4 === void 0 ? value : object4;
 }
-function setProperty(object3, path30, value) {
-  if (!isObject(object3) || typeof path30 !== "string") {
-    return object3;
+function setProperty(object4, path31, value) {
+  if (!isObject(object4) || typeof path31 !== "string") {
+    return object4;
   }
-  const root2 = object3;
-  const pathArray = getPathSegments(path30);
+  const root2 = object4;
+  const pathArray = getPathSegments(path31);
   for (let index = 0; index < pathArray.length; index++) {
     const key = pathArray[index];
-    assertNotStringIndex(object3, key);
+    assertNotStringIndex(object4, key);
     if (index === pathArray.length - 1) {
-      object3[key] = value;
-    } else if (!isObject(object3[key])) {
-      object3[key] = typeof pathArray[index + 1] === "number" ? [] : {};
+      object4[key] = value;
+    } else if (!isObject(object4[key])) {
+      object4[key] = typeof pathArray[index + 1] === "number" ? [] : {};
     }
-    object3 = object3[key];
+    object4 = object4[key];
   }
   return root2;
 }
-function deleteProperty(object3, path30) {
-  if (!isObject(object3) || typeof path30 !== "string") {
+function deleteProperty(object4, path31) {
+  if (!isObject(object4) || typeof path31 !== "string") {
     return false;
   }
-  const pathArray = getPathSegments(path30);
+  const pathArray = getPathSegments(path31);
   for (let index = 0; index < pathArray.length; index++) {
     const key = pathArray[index];
-    assertNotStringIndex(object3, key);
+    assertNotStringIndex(object4, key);
     if (index === pathArray.length - 1) {
-      delete object3[key];
+      delete object4[key];
       return true;
     }
-    object3 = object3[key];
-    if (!isObject(object3)) {
+    object4 = object4[key];
+    if (!isObject(object4)) {
       return false;
     }
   }
 }
-function hasProperty(object3, path30) {
-  if (!isObject(object3) || typeof path30 !== "string") {
+function hasProperty(object4, path31) {
+  if (!isObject(object4) || typeof path31 !== "string") {
     return false;
   }
-  const pathArray = getPathSegments(path30);
+  const pathArray = getPathSegments(path31);
   if (pathArray.length === 0) {
     return false;
   }
   for (const key of pathArray) {
-    if (!isObject(object3) || !(key in object3) || isStringIndex(object3, key)) {
+    if (!isObject(object4) || !(key in object4) || isStringIndex(object4, key)) {
       return false;
     }
-    object3 = object3[key];
+    object4 = object4[key];
   }
   return true;
 }
@@ -66611,12 +66947,12 @@ var levelMapping = [
   "ansi16m"
 ];
 var styles2 = /* @__PURE__ */ Object.create(null);
-var applyOptions = (object3, options2 = {}) => {
+var applyOptions = (object4, options2 = {}) => {
   if (options2.level && !(Number.isInteger(options2.level) && options2.level >= 0 && options2.level <= 3)) {
     throw new Error("The `level` option should be an integer from 0 to 3");
   }
   const colorLevel = stdoutColor ? stdoutColor.level : 0;
-  object3.level = options2.level === void 0 ? colorLevel : options2.level;
+  object4.level = options2.level === void 0 ? colorLevel : options2.level;
 };
 var chalkFactory = (options2) => {
   const chalk2 = (...strings) => strings.join(" ");
@@ -70529,9 +70865,9 @@ var Server = class extends Protocol {
     const requestedVersion = request.params.protocolVersion;
     this._clientCapabilities = request.params.capabilities;
     this._clientVersion = request.params.clientInfo;
-    const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion) ? requestedVersion : LATEST_PROTOCOL_VERSION;
+    const protocolVersion2 = SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion) ? requestedVersion : LATEST_PROTOCOL_VERSION;
     return {
-      protocolVersion,
+      protocolVersion: protocolVersion2,
       capabilities: this.getCapabilities(),
       serverInfo: this._serverInfo,
       ...this._instructions && { instructions: this._instructions }
@@ -70858,10 +71194,18 @@ async function loadPty() {
   return ptyModule;
 }
 var PROMPT_INDICATOR = "\u26A1 mcp";
+function ptyShutdownDiagnostic(stage, fields = {}) {
+  if (process.env.NODE_ENV === "test" && process.env.TERMINAL_TOOLKIT_SHUTDOWN_DIAGNOSTICS === "1") {
+    console.error(`[tt-pty-shutdown] ${JSON.stringify({ stage, ...fields })}`);
+  }
+}
 var TerminalSession = class _TerminalSession {
   ptyProcess;
   terminal;
   disposed = false;
+  ptyExited = false;
+  ptyExitPromise;
+  resolvePtyExit;
   dataListeners = [];
   inputListeners = [];
   exitListeners = [];
@@ -71047,6 +71391,9 @@ ${bannerCmd}
       }
     }
     const pty = await loadPty();
+    this.ptyExitPromise = new Promise((resolve6) => {
+      this.resolvePtyExit = resolve6;
+    });
     this.ptyProcess = pty.spawn(spawnCmd, spawnArgs, {
       name: "xterm-256color",
       cols,
@@ -71054,6 +71401,7 @@ ${bannerCmd}
       cwd: options2.cwd ?? process.cwd(),
       env: { ...process.env, ...env5 }
     });
+    ptyShutdownDiagnostic("pty.spawned", { pid: this.ptyProcess.pid });
     this.ptyProcess.onData((data) => {
       if (!this.disposed) {
         this.terminal.write(data);
@@ -71062,7 +71410,10 @@ ${bannerCmd}
         }
       }
     });
-    this.ptyProcess.onExit(({ exitCode }) => {
+    this.ptyProcess.onExit(({ exitCode, signal }) => {
+      ptyShutdownDiagnostic("pty.exit", { pid: this.ptyProcess.pid, exitCode, signal });
+      this.ptyExited = true;
+      this.resolvePtyExit?.();
       this.disposed = true;
       for (const listener of this.exitListeners) {
         listener(exitCode);
@@ -71327,11 +71678,23 @@ ${bannerCmd}
   /**
    * Dispose of the terminal session
    */
+  async waitForExit(timeoutMs) {
+    if (this.ptyExited || !this.ptyExitPromise) return;
+    await new Promise((resolve6, reject) => {
+      const timer = setTimeout(() => reject(new Error(`PTY process ${this.ptyProcess.pid} did not exit within ${timeoutMs}ms`)), timeoutMs);
+      this.ptyExitPromise.then(() => {
+        clearTimeout(timer);
+        resolve6();
+      });
+    });
+  }
   dispose() {
     if (!this.disposed) {
       this.disposed = true;
+      ptyShutdownDiagnostic("pty.kill.requested", { pid: this.ptyProcess.pid });
       this.ptyProcess.kill();
       this.terminal.dispose();
+      ptyShutdownDiagnostic("pty.dispose.returned", { pid: this.ptyProcess.pid });
       if (this.rcFile) {
         try {
           fs8.unlinkSync(this.rcFile);
@@ -71758,6 +72121,7 @@ var RecordingManager = class {
 };
 
 // src/terminal/manager.ts
+var PTY_EXIT_WAIT_LIMIT_MS = 1500;
 var DEFAULT_MAX_SESSIONS = 5;
 var DEFAULT_SESSION_IDLE_TIMEOUT = 600;
 var TerminalManager = class {
@@ -72172,10 +72536,20 @@ var TerminalManager = class {
     this.defaultSessionId = null;
   }
   async disposeAsync() {
+    const sessions = [...this.sessions.values()].map((entry) => entry.session);
     this.dispose();
+    const failures = [];
+    const exits = await Promise.allSettled(sessions.map((session) => session.waitForExit(PTY_EXIT_WAIT_LIMIT_MS)));
+    for (const result5 of exits) if (result5.status === "rejected") failures.push(result5.reason);
     if (this.sandboxController) {
-      await this.sandboxController.cleanup();
+      try {
+        await this.sandboxController.cleanup();
+      } catch (error62) {
+        failures.push(error62);
+      }
     }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, "Terminal manager cleanup failed");
   }
   getSandboxController() {
     return this.sandboxController;
@@ -72658,8 +73032,8 @@ import { Worker } from "node:worker_threads";
 import { readFile as readFile5 } from "node:fs/promises";
 import { createRequire as createRequire3 } from "node:module";
 var modules = /* @__PURE__ */ new Map();
-function loadQuickJSWasm(path30) {
-  const resolved = path30 ?? createRequire3(import.meta.url).resolve("quickjs-wasi/quickjs.wasm");
+function loadQuickJSWasm(path31) {
+  const resolved = path31 ?? createRequire3(import.meta.url).resolve("quickjs-wasi/quickjs.wasm");
   let module2 = modules.get(resolved);
   if (!module2) {
     const { WebAssembly: WebAssembly2 } = globalThis;
@@ -73865,26 +74239,47 @@ init_skills();
 
 // src/utils/shutdown.ts
 var CLEANUP_TIMEOUT_MS = 2e3;
+function shutdownDiagnostic(stage, fields = {}) {
+  if (process.env.NODE_ENV !== "test" || process.env.TERMINAL_TOOLKIT_SHUTDOWN_DIAGNOSTICS !== "1") return;
+  const resources = {};
+  for (const type of process.getActiveResourcesInfo()) resources[type] = (resources[type] ?? 0) + 1;
+  console.error(`[tt-shutdown] ${JSON.stringify({ stage, pid: process.pid, resources, ...fields })}`);
+}
 function installStdioShutdownHandlers({ cleanup }) {
   let shuttingDown = false;
-  const shutdown = (code = 0) => {
-    if (shuttingDown) return;
+  const shutdown = (code = 0, trigger = "unknown") => {
+    if (shuttingDown) {
+      shutdownDiagnostic("shutdown.duplicate", { trigger });
+      return;
+    }
     shuttingDown = true;
-    const hardExit = setTimeout(() => process.exit(code), CLEANUP_TIMEOUT_MS);
+    shutdownDiagnostic("shutdown.begin", { trigger, code });
+    const hardExit = setTimeout(() => {
+      shutdownDiagnostic("shutdown.hard-exit", { code });
+      process.exit(code);
+    }, CLEANUP_TIMEOUT_MS);
     hardExit.unref();
     const exitAfterStdoutDrain = () => {
-      process.stdout.write("", () => process.exit(code));
+      shutdownDiagnostic("stdout-drain.begin", { code });
+      process.stdout.write("", () => {
+        shutdownDiagnostic("stdout-drain.complete", { code });
+        process.exit(code);
+      });
     };
-    Promise.resolve().then(cleanup).catch((err) => {
+    shutdownDiagnostic("cleanup.begin");
+    Promise.resolve().then(cleanup).then(() => shutdownDiagnostic("cleanup.complete")).catch((err) => {
+      shutdownDiagnostic("cleanup.error");
       console.error("[terminal-toolkit] Shutdown cleanup failed:", err);
     }).finally(exitAfterStdoutDrain);
   };
-  process.on("SIGINT", () => shutdown(0));
-  process.on("SIGTERM", () => shutdown(0));
-  process.on("SIGHUP", () => shutdown(0));
-  process.stdin.on("end", () => shutdown(0));
-  process.stdin.on("close", () => shutdown(0));
+  process.on("SIGINT", () => shutdown(0, "SIGINT"));
+  process.on("SIGTERM", () => shutdown(0, "SIGTERM"));
+  process.on("SIGHUP", () => shutdown(0, "SIGHUP"));
+  process.stdin.on("end", () => shutdown(0, "stdin.end"));
+  process.stdin.on("close", () => shutdown(0, "stdin.close"));
+  shutdownDiagnostic("handlers.installed");
   process.on("exit", () => {
+    shutdownDiagnostic("process.exit", { shuttingDown });
     if (shuttingDown) return;
     shuttingDown = true;
     try {
@@ -73947,13 +74342,40 @@ async function connectServer(server, transport) {
     void logSkillsOnStartup().catch((error62) => console.error("[Terminal Toolkit] Skills startup:", error62));
   }
 }
+function serverShutdownDiagnostic(stage) {
+  if (process.env.NODE_ENV === "test" && process.env.TERMINAL_TOOLKIT_SHUTDOWN_DIAGNOSTICS === "1") {
+    console.error(`[tt-server-shutdown] ${JSON.stringify({ stage, pid: process.pid })}`);
+  }
+}
 async function startServer(options2 = {}) {
   const { server, manager } = createServer(options2);
   installStdioShutdownHandlers({
     cleanup: () => {
-      const finalized = manager.finalizeRecordings(null, "server_shutdown");
-      manager.dispose();
-      return Promise.all([finalized, executionManager.shutdown()]).then(() => void 0);
+      serverShutdownDiagnostic("recordings.finalize.begin");
+      const finalized = manager.finalizeRecordings(null, "server_shutdown").then((metadata2) => {
+        serverShutdownDiagnostic("recordings.finalize.complete");
+        return metadata2;
+      }, (error62) => {
+        serverShutdownDiagnostic("recordings.finalize.error");
+        throw error62;
+      });
+      serverShutdownDiagnostic("terminal-manager.dispose.begin");
+      const disposed = manager.disposeAsync().then(() => {
+        serverShutdownDiagnostic("terminal-manager.dispose.complete");
+      }, (error62) => {
+        serverShutdownDiagnostic("terminal-manager.dispose.error");
+        throw error62;
+      });
+      serverShutdownDiagnostic("execution-manager.shutdown.begin");
+      const executions = executionManager.shutdown().then(() => {
+        serverShutdownDiagnostic("execution-manager.shutdown.complete");
+      }, (error62) => {
+        serverShutdownDiagnostic("execution-manager.shutdown.error");
+        throw error62;
+      });
+      return Promise.all([finalized, disposed, executions]).then(() => {
+        serverShutdownDiagnostic("cleanup.complete");
+      });
     }
   });
   const session = await manager.initSession();
@@ -75234,10 +75656,10 @@ function createClientTitleSetter(write) {
 // src/sandbox/config.ts
 import * as fs19 from "fs";
 import * as os14 from "os";
-import * as path24 from "path";
+import * as path25 from "path";
 function expandPath(p) {
   if (p.startsWith("~/")) {
-    return path24.join(os14.homedir(), p.slice(2));
+    return path25.join(os14.homedir(), p.slice(2));
   }
   if (p === "~") {
     return os14.homedir();
@@ -75245,7 +75667,7 @@ function expandPath(p) {
   if (p === ".") {
     return process.cwd();
   }
-  return path24.resolve(p);
+  return path25.resolve(p);
 }
 function loadConfigFromFile(filePath) {
   const expandedPath = expandPath(filePath);
@@ -75764,14 +76186,14 @@ function baseIsNative(value) {
 var baseIsNative_default = baseIsNative;
 
 // node_modules/lodash-es/_getValue.js
-function getValue(object3, key) {
-  return object3 == null ? void 0 : object3[key];
+function getValue(object4, key) {
+  return object4 == null ? void 0 : object4[key];
 }
 var getValue_default = getValue;
 
 // node_modules/lodash-es/_getNative.js
-function getNative(object3, key) {
-  var value = getValue_default(object3, key);
+function getNative(object4, key) {
+  var value = getValue_default(object4, key);
   return baseIsNative_default(value) ? value : void 0;
 }
 var getNative_default = getNative;
@@ -75783,7 +76205,7 @@ var WeakMap_default = WeakMap2;
 // node_modules/lodash-es/_baseCreate.js
 var objectCreate = Object.create;
 var baseCreate = /* @__PURE__ */ (function() {
-  function object3() {
+  function object4() {
   }
   return function(proto2) {
     if (!isObject_default(proto2)) {
@@ -75792,9 +76214,9 @@ var baseCreate = /* @__PURE__ */ (function() {
     if (objectCreate) {
       return objectCreate(proto2);
     }
-    object3.prototype = proto2;
-    var result5 = new object3();
-    object3.prototype = void 0;
+    object4.prototype = proto2;
+    var result5 = new object4();
+    object4.prototype = void 0;
     return result5;
   };
 })();
@@ -75845,16 +76267,16 @@ function isIndex(value, length) {
 var isIndex_default = isIndex;
 
 // node_modules/lodash-es/_baseAssignValue.js
-function baseAssignValue(object3, key, value) {
+function baseAssignValue(object4, key, value) {
   if (key == "__proto__" && defineProperty_default) {
-    defineProperty_default(object3, key, {
+    defineProperty_default(object4, key, {
       "configurable": true,
       "enumerable": true,
       "value": value,
       "writable": true
     });
   } else {
-    object3[key] = value;
+    object4[key] = value;
   }
 }
 var baseAssignValue_default = baseAssignValue;
@@ -75868,32 +76290,32 @@ var eq_default = eq;
 // node_modules/lodash-es/_assignValue.js
 var objectProto4 = Object.prototype;
 var hasOwnProperty3 = objectProto4.hasOwnProperty;
-function assignValue(object3, key, value) {
-  var objValue = object3[key];
-  if (!(hasOwnProperty3.call(object3, key) && eq_default(objValue, value)) || value === void 0 && !(key in object3)) {
-    baseAssignValue_default(object3, key, value);
+function assignValue(object4, key, value) {
+  var objValue = object4[key];
+  if (!(hasOwnProperty3.call(object4, key) && eq_default(objValue, value)) || value === void 0 && !(key in object4)) {
+    baseAssignValue_default(object4, key, value);
   }
 }
 var assignValue_default = assignValue;
 
 // node_modules/lodash-es/_copyObject.js
-function copyObject(source, props, object3, customizer) {
-  var isNew = !object3;
-  object3 || (object3 = {});
+function copyObject(source, props, object4, customizer) {
+  var isNew = !object4;
+  object4 || (object4 = {});
   var index = -1, length = props.length;
   while (++index < length) {
     var key = props[index];
-    var newValue = customizer ? customizer(object3[key], source[key], key, object3, source) : void 0;
+    var newValue = customizer ? customizer(object4[key], source[key], key, object4, source) : void 0;
     if (newValue === void 0) {
       newValue = source[key];
     }
     if (isNew) {
-      baseAssignValue_default(object3, key, newValue);
+      baseAssignValue_default(object4, key, newValue);
     } else {
-      assignValue_default(object3, key, newValue);
+      assignValue_default(object4, key, newValue);
     }
   }
-  return object3;
+  return object4;
 }
 var copyObject_default = copyObject;
 
@@ -76057,13 +76479,13 @@ var nativeKeys_default = nativeKeys;
 // node_modules/lodash-es/_baseKeys.js
 var objectProto8 = Object.prototype;
 var hasOwnProperty6 = objectProto8.hasOwnProperty;
-function baseKeys(object3) {
-  if (!isPrototype_default(object3)) {
-    return nativeKeys_default(object3);
+function baseKeys(object4) {
+  if (!isPrototype_default(object4)) {
+    return nativeKeys_default(object4);
   }
   var result5 = [];
-  for (var key in Object(object3)) {
-    if (hasOwnProperty6.call(object3, key) && key != "constructor") {
+  for (var key in Object(object4)) {
+    if (hasOwnProperty6.call(object4, key) && key != "constructor") {
       result5.push(key);
     }
   }
@@ -76072,16 +76494,16 @@ function baseKeys(object3) {
 var baseKeys_default = baseKeys;
 
 // node_modules/lodash-es/keys.js
-function keys(object3) {
-  return isArrayLike_default(object3) ? arrayLikeKeys_default(object3) : baseKeys_default(object3);
+function keys(object4) {
+  return isArrayLike_default(object4) ? arrayLikeKeys_default(object4) : baseKeys_default(object4);
 }
 var keys_default = keys;
 
 // node_modules/lodash-es/_nativeKeysIn.js
-function nativeKeysIn(object3) {
+function nativeKeysIn(object4) {
   var result5 = [];
-  if (object3 != null) {
-    for (var key in Object(object3)) {
+  if (object4 != null) {
+    for (var key in Object(object4)) {
       result5.push(key);
     }
   }
@@ -76092,13 +76514,13 @@ var nativeKeysIn_default = nativeKeysIn;
 // node_modules/lodash-es/_baseKeysIn.js
 var objectProto9 = Object.prototype;
 var hasOwnProperty7 = objectProto9.hasOwnProperty;
-function baseKeysIn(object3) {
-  if (!isObject_default(object3)) {
-    return nativeKeysIn_default(object3);
+function baseKeysIn(object4) {
+  if (!isObject_default(object4)) {
+    return nativeKeysIn_default(object4);
   }
-  var isProto = isPrototype_default(object3), result5 = [];
-  for (var key in object3) {
-    if (!(key == "constructor" && (isProto || !hasOwnProperty7.call(object3, key)))) {
+  var isProto = isPrototype_default(object4), result5 = [];
+  for (var key in object4) {
+    if (!(key == "constructor" && (isProto || !hasOwnProperty7.call(object4, key)))) {
       result5.push(key);
     }
   }
@@ -76107,8 +76529,8 @@ function baseKeysIn(object3) {
 var baseKeysIn_default = baseKeysIn;
 
 // node_modules/lodash-es/keysIn.js
-function keysIn(object3) {
-  return isArrayLike_default(object3) ? arrayLikeKeys_default(object3, true) : baseKeysIn_default(object3);
+function keysIn(object4) {
+  return isArrayLike_default(object4) ? arrayLikeKeys_default(object4, true) : baseKeysIn_default(object4);
 }
 var keysIn_default = keysIn;
 
@@ -76407,14 +76829,14 @@ Stack.prototype.set = stackSet_default;
 var Stack_default = Stack;
 
 // node_modules/lodash-es/_baseAssign.js
-function baseAssign(object3, source) {
-  return object3 && copyObject_default(source, keys_default(source), object3);
+function baseAssign(object4, source) {
+  return object4 && copyObject_default(source, keys_default(source), object4);
 }
 var baseAssign_default = baseAssign;
 
 // node_modules/lodash-es/_baseAssignIn.js
-function baseAssignIn(object3, source) {
-  return object3 && copyObject_default(source, keysIn_default(source), object3);
+function baseAssignIn(object4, source) {
+  return object4 && copyObject_default(source, keysIn_default(source), object4);
 }
 var baseAssignIn_default = baseAssignIn;
 
@@ -76457,57 +76879,57 @@ var stubArray_default = stubArray;
 var objectProto12 = Object.prototype;
 var propertyIsEnumerable2 = objectProto12.propertyIsEnumerable;
 var nativeGetSymbols = Object.getOwnPropertySymbols;
-var getSymbols = !nativeGetSymbols ? stubArray_default : function(object3) {
-  if (object3 == null) {
+var getSymbols = !nativeGetSymbols ? stubArray_default : function(object4) {
+  if (object4 == null) {
     return [];
   }
-  object3 = Object(object3);
-  return arrayFilter_default(nativeGetSymbols(object3), function(symbol2) {
-    return propertyIsEnumerable2.call(object3, symbol2);
+  object4 = Object(object4);
+  return arrayFilter_default(nativeGetSymbols(object4), function(symbol2) {
+    return propertyIsEnumerable2.call(object4, symbol2);
   });
 };
 var getSymbols_default = getSymbols;
 
 // node_modules/lodash-es/_copySymbols.js
-function copySymbols(source, object3) {
-  return copyObject_default(source, getSymbols_default(source), object3);
+function copySymbols(source, object4) {
+  return copyObject_default(source, getSymbols_default(source), object4);
 }
 var copySymbols_default = copySymbols;
 
 // node_modules/lodash-es/_getSymbolsIn.js
 var nativeGetSymbols2 = Object.getOwnPropertySymbols;
-var getSymbolsIn = !nativeGetSymbols2 ? stubArray_default : function(object3) {
+var getSymbolsIn = !nativeGetSymbols2 ? stubArray_default : function(object4) {
   var result5 = [];
-  while (object3) {
-    arrayPush_default(result5, getSymbols_default(object3));
-    object3 = getPrototype_default(object3);
+  while (object4) {
+    arrayPush_default(result5, getSymbols_default(object4));
+    object4 = getPrototype_default(object4);
   }
   return result5;
 };
 var getSymbolsIn_default = getSymbolsIn;
 
 // node_modules/lodash-es/_copySymbolsIn.js
-function copySymbolsIn(source, object3) {
-  return copyObject_default(source, getSymbolsIn_default(source), object3);
+function copySymbolsIn(source, object4) {
+  return copyObject_default(source, getSymbolsIn_default(source), object4);
 }
 var copySymbolsIn_default = copySymbolsIn;
 
 // node_modules/lodash-es/_baseGetAllKeys.js
-function baseGetAllKeys(object3, keysFunc, symbolsFunc) {
-  var result5 = keysFunc(object3);
-  return isArray_default(object3) ? result5 : arrayPush_default(result5, symbolsFunc(object3));
+function baseGetAllKeys(object4, keysFunc, symbolsFunc) {
+  var result5 = keysFunc(object4);
+  return isArray_default(object4) ? result5 : arrayPush_default(result5, symbolsFunc(object4));
 }
 var baseGetAllKeys_default = baseGetAllKeys;
 
 // node_modules/lodash-es/_getAllKeys.js
-function getAllKeys(object3) {
-  return baseGetAllKeys_default(object3, keys_default, getSymbols_default);
+function getAllKeys(object4) {
+  return baseGetAllKeys_default(object4, keys_default, getSymbols_default);
 }
 var getAllKeys_default = getAllKeys;
 
 // node_modules/lodash-es/_getAllKeysIn.js
-function getAllKeysIn(object3) {
-  return baseGetAllKeys_default(object3, keysIn_default, getSymbolsIn_default);
+function getAllKeysIn(object4) {
+  return baseGetAllKeys_default(object4, keysIn_default, getSymbolsIn_default);
 }
 var getAllKeysIn_default = getAllKeysIn;
 
@@ -76634,16 +77056,16 @@ var uint8Tag2 = "[object Uint8Array]";
 var uint8ClampedTag2 = "[object Uint8ClampedArray]";
 var uint16Tag2 = "[object Uint16Array]";
 var uint32Tag2 = "[object Uint32Array]";
-function initCloneByTag(object3, tag, isDeep) {
-  var Ctor = object3.constructor;
+function initCloneByTag(object4, tag, isDeep) {
+  var Ctor = object4.constructor;
   switch (tag) {
     case arrayBufferTag2:
-      return cloneArrayBuffer_default(object3);
+      return cloneArrayBuffer_default(object4);
     case boolTag2:
     case dateTag2:
-      return new Ctor(+object3);
+      return new Ctor(+object4);
     case dataViewTag3:
-      return cloneDataView_default(object3, isDeep);
+      return cloneDataView_default(object4, isDeep);
     case float32Tag2:
     case float64Tag2:
     case int8Tag2:
@@ -76653,25 +77075,25 @@ function initCloneByTag(object3, tag, isDeep) {
     case uint8ClampedTag2:
     case uint16Tag2:
     case uint32Tag2:
-      return cloneTypedArray_default(object3, isDeep);
+      return cloneTypedArray_default(object4, isDeep);
     case mapTag3:
       return new Ctor();
     case numberTag2:
     case stringTag2:
-      return new Ctor(object3);
+      return new Ctor(object4);
     case regexpTag2:
-      return cloneRegExp_default(object3);
+      return cloneRegExp_default(object4);
     case setTag3:
       return new Ctor();
     case symbolTag:
-      return cloneSymbol_default(object3);
+      return cloneSymbol_default(object4);
   }
 }
 var initCloneByTag_default = initCloneByTag;
 
 // node_modules/lodash-es/_initCloneObject.js
-function initCloneObject(object3) {
-  return typeof object3.constructor == "function" && !isPrototype_default(object3) ? baseCreate_default(getPrototype_default(object3)) : {};
+function initCloneObject(object4) {
+  return typeof object4.constructor == "function" && !isPrototype_default(object4) ? baseCreate_default(getPrototype_default(object4)) : {};
 }
 var initCloneObject_default = initCloneObject;
 
@@ -76732,10 +77154,10 @@ var uint32Tag3 = "[object Uint32Array]";
 var cloneableTags = {};
 cloneableTags[argsTag3] = cloneableTags[arrayTag2] = cloneableTags[arrayBufferTag3] = cloneableTags[dataViewTag4] = cloneableTags[boolTag3] = cloneableTags[dateTag3] = cloneableTags[float32Tag3] = cloneableTags[float64Tag3] = cloneableTags[int8Tag3] = cloneableTags[int16Tag3] = cloneableTags[int32Tag3] = cloneableTags[mapTag5] = cloneableTags[numberTag3] = cloneableTags[objectTag3] = cloneableTags[regexpTag3] = cloneableTags[setTag5] = cloneableTags[stringTag3] = cloneableTags[symbolTag2] = cloneableTags[uint8Tag3] = cloneableTags[uint8ClampedTag3] = cloneableTags[uint16Tag3] = cloneableTags[uint32Tag3] = true;
 cloneableTags[errorTag2] = cloneableTags[funcTag3] = cloneableTags[weakMapTag3] = false;
-function baseClone(value, bitmask, customizer, key, object3, stack) {
+function baseClone(value, bitmask, customizer, key, object4, stack) {
   var result5, isDeep = bitmask & CLONE_DEEP_FLAG, isFlat = bitmask & CLONE_FLAT_FLAG, isFull = bitmask & CLONE_SYMBOLS_FLAG;
   if (customizer) {
-    result5 = object3 ? customizer(value, key, object3, stack) : customizer(value);
+    result5 = object4 ? customizer(value, key, object4, stack) : customizer(value);
   }
   if (result5 !== void 0) {
     return result5;
@@ -76754,14 +77176,14 @@ function baseClone(value, bitmask, customizer, key, object3, stack) {
     if (isBuffer_default(value)) {
       return cloneBuffer_default(value, isDeep);
     }
-    if (tag == objectTag3 || tag == argsTag3 || isFunc && !object3) {
+    if (tag == objectTag3 || tag == argsTag3 || isFunc && !object4) {
       result5 = isFlat || isFunc ? {} : initCloneObject_default(value);
       if (!isDeep) {
         return isFlat ? copySymbolsIn_default(value, baseAssignIn_default(result5, value)) : copySymbols_default(value, baseAssign_default(result5, value));
       }
     } else {
       if (!cloneableTags[tag]) {
-        return object3 ? value : {};
+        return object4 ? value : {};
       }
       result5 = initCloneByTag_default(value, tag, isDeep);
     }
@@ -76841,11 +77263,11 @@ import { spawnSync as spawnSync5 } from "child_process";
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/linux-sandbox-utils.js
 var import_shell_quote = __toESM(require_shell_quote(), 1);
-import { randomBytes as randomBytes6 } from "node:crypto";
+import { randomBytes as randomBytes7 } from "node:crypto";
 import * as fs23 from "fs";
-import { spawn as spawn6, spawnSync as spawnSync3 } from "node:child_process";
+import { spawn as spawn7, spawnSync as spawnSync3 } from "node:child_process";
 import { tmpdir as tmpdir4 } from "node:os";
-import path26, { join as join18 } from "node:path";
+import path27, { join as join18 } from "node:path";
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/utils/ripgrep.js
 import { execFile as execFile3 } from "child_process";
@@ -76874,7 +77296,7 @@ async function ripGrep(args2, target, abortSignal, config3 = { command: "rg" }) 
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/sandbox-utils.js
 import { homedir as homedir8 } from "os";
-import * as path25 from "path";
+import * as path26 from "path";
 import * as fs21 from "fs";
 var DANGEROUS_FILES = [
   ".gitconfig",
@@ -76905,8 +77327,8 @@ function removeTrailingGlobSuffix(pathPattern) {
   return pathPattern.replace(/\/\*\*$/, "");
 }
 function isSymlinkOutsideBoundary(originalPath, resolvedPath) {
-  const normalizedOriginal = path25.normalize(originalPath);
-  const normalizedResolved = path25.normalize(resolvedPath);
+  const normalizedOriginal = path26.normalize(originalPath);
+  const normalizedResolved = path26.normalize(resolvedPath);
   if (normalizedResolved === normalizedOriginal) {
     return false;
   }
@@ -76958,14 +77380,14 @@ function normalizePathForSandbox(pathPattern) {
   } else if (pathPattern.startsWith("~/")) {
     normalizedPath = homedir8() + pathPattern.slice(1);
   } else if (pathPattern.startsWith("./") || pathPattern.startsWith("../")) {
-    normalizedPath = path25.resolve(cwd2, pathPattern);
-  } else if (!path25.isAbsolute(pathPattern)) {
-    normalizedPath = path25.resolve(cwd2, pathPattern);
+    normalizedPath = path26.resolve(cwd2, pathPattern);
+  } else if (!path26.isAbsolute(pathPattern)) {
+    normalizedPath = path26.resolve(cwd2, pathPattern);
   }
   if (containsGlobChars(normalizedPath)) {
     const staticPrefix = normalizedPath.split(/[*?[\]]/)[0];
     if (staticPrefix && staticPrefix !== "/") {
-      const baseDir = staticPrefix.endsWith("/") ? staticPrefix.slice(0, -1) : path25.dirname(staticPrefix);
+      const baseDir = staticPrefix.endsWith("/") ? staticPrefix.slice(0, -1) : path26.dirname(staticPrefix);
       try {
         const resolvedBaseDir = fs21.realpathSync(baseDir);
         if (!isSymlinkOutsideBoundary(baseDir, resolvedBaseDir)) {
@@ -76998,8 +77420,8 @@ function getDefaultWritePaths() {
     "/dev/autofs_nowait",
     "/tmp/claude",
     "/private/tmp/claude",
-    path25.join(homeDir, ".npm/_logs"),
-    path25.join(homeDir, ".claude/debug")
+    path26.join(homeDir, ".npm/_logs"),
+    path26.join(homeDir, ".claude/debug")
   ];
   return recommendedPaths;
 }
@@ -77221,12 +77643,12 @@ function cleanupSeccompFilter(_filterPath) {
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/linux-sandbox-utils.js
 var DEFAULT_MANDATORY_DENY_SEARCH_DEPTH = 3;
 function findSymlinkInPath(targetPath, allowedWritePaths) {
-  const parts = targetPath.split(path26.sep);
+  const parts = targetPath.split(path27.sep);
   let currentPath = "";
   for (const part of parts) {
     if (!part)
       continue;
-    const nextPath = currentPath + path26.sep + part;
+    const nextPath = currentPath + path27.sep + part;
     try {
       const stats = fs23.lstatSync(nextPath);
       if (stats.isSymbolicLink()) {
@@ -77243,12 +77665,12 @@ function findSymlinkInPath(targetPath, allowedWritePaths) {
   return null;
 }
 function findFirstNonExistentComponent(targetPath) {
-  const parts = targetPath.split(path26.sep);
+  const parts = targetPath.split(path27.sep);
   let currentPath = "";
   for (const part of parts) {
     if (!part)
       continue;
-    const nextPath = currentPath + path26.sep + part;
+    const nextPath = currentPath + path27.sep + part;
     if (!fs23.existsSync(nextPath)) {
       return nextPath;
     }
@@ -77263,14 +77685,14 @@ async function linuxGetMandatoryDenyPaths(ripgrepConfig = { command: "rg" }, max
   const dangerousDirectories = getDangerousDirectories();
   const denyPaths = [
     // Dangerous files in CWD
-    ...DANGEROUS_FILES.map((f) => path26.resolve(cwd2, f)),
+    ...DANGEROUS_FILES.map((f) => path27.resolve(cwd2, f)),
     // Dangerous directories in CWD
-    ...dangerousDirectories.map((d) => path26.resolve(cwd2, d)),
+    ...dangerousDirectories.map((d) => path27.resolve(cwd2, d)),
     // Git hooks always blocked for security
-    path26.resolve(cwd2, ".git/hooks")
+    path27.resolve(cwd2, ".git/hooks")
   ];
   if (!allowGitConfig) {
-    denyPaths.push(path26.resolve(cwd2, ".git/config"));
+    denyPaths.push(path27.resolve(cwd2, ".git/config"));
   }
   const iglobArgs = [];
   for (const fileName of DANGEROUS_FILES) {
@@ -77298,22 +77720,22 @@ async function linuxGetMandatoryDenyPaths(ripgrepConfig = { command: "rg" }, max
     logForDebugging(`[Sandbox] ripgrep scan failed: ${error62}`);
   }
   for (const match of matches3) {
-    const absolutePath = path26.resolve(cwd2, match);
+    const absolutePath = path27.resolve(cwd2, match);
     let foundDir = false;
     for (const dirName of [...dangerousDirectories, ".git"]) {
       const normalizedDirName = normalizeCaseForComparison(dirName);
-      const segments = absolutePath.split(path26.sep);
+      const segments = absolutePath.split(path27.sep);
       const dirIndex = segments.findIndex((s) => normalizeCaseForComparison(s) === normalizedDirName);
       if (dirIndex !== -1) {
         if (dirName === ".git") {
-          const gitDir = segments.slice(0, dirIndex + 1).join(path26.sep);
+          const gitDir = segments.slice(0, dirIndex + 1).join(path27.sep);
           if (match.includes(".git/hooks")) {
-            denyPaths.push(path26.join(gitDir, "hooks"));
+            denyPaths.push(path27.join(gitDir, "hooks"));
           } else if (match.includes(".git/config")) {
-            denyPaths.push(path26.join(gitDir, "config"));
+            denyPaths.push(path27.join(gitDir, "config"));
           }
         } else {
-          denyPaths.push(segments.slice(0, dirIndex + 1).join(path26.sep));
+          denyPaths.push(segments.slice(0, dirIndex + 1).join(path27.sep));
         }
         foundDir = true;
         break;
@@ -77364,7 +77786,7 @@ function checkLinuxDependencies(seccompConfig) {
   return { warnings, errors };
 }
 async function initializeLinuxNetworkBridge(httpProxyPort, socksProxyPort) {
-  const socketId = randomBytes6(8).toString("hex");
+  const socketId = randomBytes7(8).toString("hex");
   const httpSocketPath = join18(tmpdir4(), `claude-http-${socketId}.sock`);
   const socksSocketPath = join18(tmpdir4(), `claude-socks-${socketId}.sock`);
   const httpSocatArgs = [
@@ -77372,7 +77794,7 @@ async function initializeLinuxNetworkBridge(httpProxyPort, socksProxyPort) {
     `TCP:localhost:${httpProxyPort},keepalive,keepidle=10,keepintvl=5,keepcnt=3`
   ];
   logForDebugging(`Starting HTTP bridge: socat ${httpSocatArgs.join(" ")}`);
-  const httpBridgeProcess = spawn6("socat", httpSocatArgs, {
+  const httpBridgeProcess = spawn7("socat", httpSocatArgs, {
     stdio: "ignore"
   });
   if (!httpBridgeProcess.pid) {
@@ -77389,7 +77811,7 @@ async function initializeLinuxNetworkBridge(httpProxyPort, socksProxyPort) {
     `TCP:localhost:${socksProxyPort},keepalive,keepidle=10,keepintvl=5,keepcnt=3`
   ];
   logForDebugging(`Starting SOCKS bridge: socat ${socksSocatArgs.join(" ")}`);
-  const socksBridgeProcess = spawn6("socat", socksSocatArgs, {
+  const socksBridgeProcess = spawn7("socat", socksSocatArgs, {
     stdio: "ignore"
   });
   if (!socksBridgeProcess.pid) {
@@ -77512,9 +77934,9 @@ async function generateFilesystemArgs(readConfig, writeConfig, ripgrepConfig = {
         continue;
       }
       if (!fs23.existsSync(normalizedPath)) {
-        let ancestorPath = path26.dirname(normalizedPath);
+        let ancestorPath = path27.dirname(normalizedPath);
         while (ancestorPath !== "/" && !fs23.existsSync(ancestorPath)) {
-          ancestorPath = path26.dirname(ancestorPath);
+          ancestorPath = path27.dirname(ancestorPath);
         }
         const ancestorIsWithinAllowedPath = allowedWritePaths.some((allowedPath) => ancestorPath.startsWith(allowedPath + "/") || ancestorPath === allowedPath || normalizedPath.startsWith(allowedPath + "/"));
         if (ancestorIsWithinAllowedPath) {
@@ -77671,23 +78093,23 @@ async function wrapCommandWithSandboxLinux(params) {
 
 // node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/macos-sandbox-utils.js
 var import_shell_quote2 = __toESM(require_shell_quote(), 1);
-import { spawn as spawn7, spawnSync as spawnSync4 } from "child_process";
-import * as path27 from "path";
+import { spawn as spawn8, spawnSync as spawnSync4 } from "child_process";
+import * as path28 from "path";
 function macGetMandatoryDenyPatterns(allowGitConfig = false) {
   const cwd2 = process.cwd();
   const denyPaths = [];
   for (const fileName of DANGEROUS_FILES) {
-    denyPaths.push(path27.resolve(cwd2, fileName));
+    denyPaths.push(path28.resolve(cwd2, fileName));
     denyPaths.push(`**/${fileName}`);
   }
   for (const dirName of getDangerousDirectories()) {
-    denyPaths.push(path27.resolve(cwd2, dirName));
+    denyPaths.push(path28.resolve(cwd2, dirName));
     denyPaths.push(`**/${dirName}/**`);
   }
-  denyPaths.push(path27.resolve(cwd2, ".git/hooks"));
+  denyPaths.push(path28.resolve(cwd2, ".git/hooks"));
   denyPaths.push("**/.git/hooks/**");
   if (!allowGitConfig) {
-    denyPaths.push(path27.resolve(cwd2, ".git/config"));
+    denyPaths.push(path28.resolve(cwd2, ".git/config"));
     denyPaths.push("**/.git/config");
   }
   return [...new Set(denyPaths)];
@@ -77703,10 +78125,10 @@ function generateLogTag(command) {
 }
 function getAncestorDirectories(pathStr) {
   const ancestors = [];
-  let currentPath = path27.dirname(pathStr);
+  let currentPath = path28.dirname(pathStr);
   while (currentPath !== "/" && currentPath !== ".") {
     ancestors.push(currentPath);
-    const parentPath = path27.dirname(currentPath);
+    const parentPath = path28.dirname(currentPath);
     if (parentPath === currentPath) {
       break;
     }
@@ -77723,7 +78145,7 @@ function generateMoveBlockingRules(pathPatterns, logTag) {
       rules.push(`(deny file-write-unlink`, `  (regex ${escapePath(regexPattern)})`, `  (with message "${logTag}"))`);
       const staticPrefix = normalizedPath.split(/[*?[\]]/)[0];
       if (staticPrefix && staticPrefix !== "/") {
-        const baseDir = staticPrefix.endsWith("/") ? staticPrefix.slice(0, -1) : path27.dirname(staticPrefix);
+        const baseDir = staticPrefix.endsWith("/") ? staticPrefix.slice(0, -1) : path28.dirname(staticPrefix);
         rules.push(`(deny file-write-unlink`, `  (literal ${escapePath(baseDir)})`, `  (with message "${logTag}"))`);
         for (const ancestorDir of getAncestorDirectories(baseDir)) {
           rules.push(`(deny file-write-unlink`, `  (literal ${escapePath(ancestorDir)})`, `  (with message "${logTag}"))`);
@@ -78049,7 +78471,7 @@ function startMacOSSandboxLogMonitor(callback, ignoreViolations) {
   const sandboxExtractRegex = /Sandbox:\s+(.+)$/;
   const wildcardPaths = ignoreViolations?.["*"] || [];
   const commandPatterns = ignoreViolations ? Object.entries(ignoreViolations).filter(([pattern]) => pattern !== "*") : [];
-  const logProcess = spawn7("log", [
+  const logProcess = spawn8("log", [
     "stream",
     "--predicate",
     `(eventMessage ENDSWITH "${sessionSuffix}")`,
@@ -78083,13 +78505,13 @@ function startMacOSSandboxLogMonitor(callback, ignoreViolations) {
     }
     if (ignoreViolations && command) {
       if (wildcardPaths.length > 0) {
-        const shouldIgnore = wildcardPaths.some((path30) => violationDetails.includes(path30));
+        const shouldIgnore = wildcardPaths.some((path31) => violationDetails.includes(path31));
         if (shouldIgnore)
           return;
       }
       for (const [pattern, paths] of commandPatterns) {
         if (command.includes(pattern)) {
-          const shouldIgnore = paths.some((path30) => violationDetails.includes(path30));
+          const shouldIgnore = paths.some((path31) => violationDetails.includes(path31));
           if (shouldIgnore)
             return;
         }
@@ -78381,9 +78803,9 @@ function getFsReadConfig() {
   if (!config2) {
     return { denyOnly: [] };
   }
-  const denyPaths = config2.filesystem.denyRead.map((path30) => removeTrailingGlobSuffix(path30)).filter((path30) => {
-    if (getPlatform() === "linux" && containsGlobChars(path30)) {
-      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path30}`);
+  const denyPaths = config2.filesystem.denyRead.map((path31) => removeTrailingGlobSuffix(path31)).filter((path31) => {
+    if (getPlatform() === "linux" && containsGlobChars(path31)) {
+      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path31}`);
       return false;
     }
     return true;
@@ -78396,16 +78818,16 @@ function getFsWriteConfig() {
   if (!config2) {
     return { allowOnly: getDefaultWritePaths(), denyWithinAllow: [] };
   }
-  const allowPaths = config2.filesystem.allowWrite.map((path30) => removeTrailingGlobSuffix(path30)).filter((path30) => {
-    if (getPlatform() === "linux" && containsGlobChars(path30)) {
-      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path30}`);
+  const allowPaths = config2.filesystem.allowWrite.map((path31) => removeTrailingGlobSuffix(path31)).filter((path31) => {
+    if (getPlatform() === "linux" && containsGlobChars(path31)) {
+      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path31}`);
       return false;
     }
     return true;
   });
-  const denyPaths = config2.filesystem.denyWrite.map((path30) => removeTrailingGlobSuffix(path30)).filter((path30) => {
-    if (getPlatform() === "linux" && containsGlobChars(path30)) {
-      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path30}`);
+  const denyPaths = config2.filesystem.denyWrite.map((path31) => removeTrailingGlobSuffix(path31)).filter((path31) => {
+    if (getPlatform() === "linux" && containsGlobChars(path31)) {
+      logForDebugging(`Skipping glob pattern on Linux/WSL: ${path31}`);
       return false;
     }
     return true;
@@ -78698,10 +79120,10 @@ function getLinuxGlobPatternWarnings() {
     ...config2.filesystem.allowWrite,
     ...config2.filesystem.denyWrite
   ];
-  for (const path30 of allPaths) {
-    const pathWithoutTrailingStar = removeTrailingGlobSuffix(path30);
+  for (const path31 of allPaths) {
+    const pathWithoutTrailingStar = removeTrailingGlobSuffix(path31);
     if (containsGlobChars(pathWithoutTrailingStar)) {
-      globPatterns.push(path30);
+      globPatterns.push(path31);
     }
   }
   return globPatterns;
@@ -78876,10 +79298,10 @@ var util;
       return obj[e];
     });
   };
-  util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object3) => {
+  util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object4) => {
     const keys2 = [];
-    for (const key in object3) {
-      if (Object.prototype.hasOwnProperty.call(object3, key)) {
+    for (const key in object4) {
+      if (Object.prototype.hasOwnProperty.call(object4, key)) {
         keys2.push(key);
       }
     }
@@ -79210,8 +79632,8 @@ function getErrorMap2() {
 
 // node_modules/@anthropic-ai/sandbox-runtime/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path30, errorMaps, issueData } = params;
-  const fullPath = [...path30, ...issueData.path || []];
+  const { data, path: path31, errorMaps, issueData } = params;
+  const fullPath = [...path31, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -79327,11 +79749,11 @@ var errorUtil;
 
 // node_modules/@anthropic-ai/sandbox-runtime/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path30, key) {
+  constructor(parent, value, path31, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path30;
+    this._path = path31;
     this._key = key;
   }
   get path() {
@@ -82838,7 +83260,7 @@ var SandboxRuntimeConfigSchema = external_exports2.object({
 
 // src/sandbox/controller.ts
 import * as fs25 from "fs";
-import * as path28 from "path";
+import * as path29 from "path";
 var SandboxController = class {
   initialized = false;
   permissions = null;
@@ -82885,7 +83307,7 @@ var SandboxController = class {
    * This removes the .claude artifact if it's a 0-byte file (not a real directory).
    */
   cleanupSandboxArtifacts() {
-    const claudePath = path28.join(process.cwd(), ".claude");
+    const claudePath = path29.join(process.cwd(), ".claude");
     try {
       const stat4 = fs25.statSync(claudePath);
       if (stat4.isFile() && stat4.size === 0) {
@@ -83214,7 +83636,7 @@ async function promptForPermissions() {
     };
     const addCustomPath = () => {
       if (inputBuffer.trim()) {
-        const path30 = inputBuffer.trim();
+        const path31 = inputBuffer.trim();
         const addIndex = items.findIndex((i2) => i2.type === "add");
         const customHeaderIndex = items.findIndex(
           (i2) => i2.type === "header" && i2.label === "Custom Paths:"
@@ -83223,16 +83645,16 @@ async function promptForPermissions() {
           items.splice(addIndex, 0, { type: "header", label: "Custom Paths:" });
           items.splice(addIndex + 1, 0, {
             type: "path",
-            label: path30,
-            paths: [path30],
+            label: path31,
+            paths: [path31],
             access: inputAccessLevel,
             custom: true
           });
         } else {
           items.splice(addIndex, 0, {
             type: "path",
-            label: path30,
-            paths: [path30],
+            label: path31,
+            paths: [path31],
             access: inputAccessLevel,
             custom: true
           });
@@ -83418,13 +83840,13 @@ if (subcommand === "diagnose") {
   process.exit(process.exitCode ?? 0);
 }
 if (subcommand === "status") {
-  const [, flag, path30] = subcommandArgs;
-  if (subcommandArgs.length !== 1 && !(subcommandArgs.length === 3 && flag === "--socket" && path30 && !path30.startsWith("--"))) {
+  const [, flag, path31] = subcommandArgs;
+  if (subcommandArgs.length !== 1 && !(subcommandArgs.length === 3 && flag === "--socket" && path31 && !path31.startsWith("--"))) {
     console.error("Usage: terminal-toolkit status [--socket PATH]");
     process.exit(2);
   }
   const { socketStatus: socketStatus2 } = await Promise.resolve().then(() => (init_socketStatus(), socketStatus_exports));
-  const status = await socketStatus2(resolveSocketPath(path30));
+  const status = await socketStatus2(resolveSocketPath(path31));
   console.log(status.message);
   process.exit(status.code);
 }

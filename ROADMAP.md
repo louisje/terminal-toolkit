@@ -16,7 +16,7 @@
   - [ ] W1-J1：Louis 核准的 Windows Go companion runner（[設計及接受條件](docs/windows-job-runner-design.md)），先 suspended create/Job assign/resume、不可 breakaway、kill-on-close 和樹/handle 空集合合成證明；assignment 失敗須在命令未執行前 fail closed。
     - [x] 原生 source/ownership PoC 及私有 pipe endpoint 原生 14/14 PASS；此僅 native runner acceptance，不等於 Toolkit manager 整合或交付。
   - [ ] W1-J2：隔離 control channel、stdin/stdout/stderr、exit code、取消／parent EOF／正常及異常結束；Tree-empty + collectors settle 才宣告成功，未確認按 failed/truncated 回報，不回退不受控 spawn。
-  - [ ] W1-J3：整合 Toolkit Windows execution manager，保留 POSIX 既有行為、deadline/skip/原工具契約，超時警告與取消回歸、完整 npm test。
+  - [ ] W1-J3：test-gated Windows execution manager candidate 已通過原生完整 serial npm（274 tests／264 PASS／10 SKIP／0 FAIL）；保留原工具契約及 fail-closed 測試，W2 接續 package-bound runner 與 protocol lifecycle 驗收後才算可交付。
   - [ ] W1-J4（USER_DEFERRED，非 Production blocker）：本輪 Go-only，保留共用 Windows Job Object backend contract 及未來 Toolkit profile 選擇設計（`go-companion` 預設、`node-addon` 待辦）。不宣稱後端可用或已驗；實作及 Node/Bun ABI、架構、載入、取消/輸出驗收另行進行，不靜默退回非受控 spawn。
 - [ ] W2 完整 Windows AMD64 回歸與原生三類 Tunnel 產物（full、runtime、runtime-cloudflared）及 Toolkit MCP 相容性；Toolkit 預建 Windows companion runner 隨候選交付（不要求終端使用者 Go），驗證 artifact 架構、版本、SHA、SBOM、離線建置/安裝及 missing/incompatible runner fail-closed；保留具名 SKIP 及未支援項。
 - [ ] W3 隔離的安裝、設定遷移、服務生命週期、升降版與復原驗收；現行正式 WinSW/Terminal Toolkit 連線不得受影響，無安全隔離條件即 DEFERRED。

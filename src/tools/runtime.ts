@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ExecutionManager } from "../runtime/manager.js";
+import { runtimeDiagnostic } from "../runtime/processTree.js";
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS, type RuntimeResult } from "../runtime/foreground.js";
 import { effectiveToolTimeout } from "../runtime/deadline.js";
 import { timeoutWarningScope } from "../runtime/timeoutWarning.js";
@@ -7,7 +8,10 @@ import type { ToolDefinition } from "./definitions.js";
 import { executionPaths } from "../runtime/virtual.js";
 const metadata = (info: import("../runtime/manager.js").ExecutionInfo) => ({ ...info, paths: executionPaths(info.executionId) });
 
-export const executionManager = new ExecutionManager();
+const testWindowsJobRunnerPath = process.platform === "win32" && process.env.NODE_ENV === "test"
+  ? process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER : undefined;
+runtimeDiagnostic("execution.backend.config", { platform: process.platform, testEnvironment: process.env.NODE_ENV === "test" ? 1 : 0, injectedRunner: testWindowsJobRunnerPath ? 1 : 0 });
+export const executionManager = new ExecutionManager(undefined, undefined, undefined, undefined, testWindowsJobRunnerPath);
 export const runtimeManagementNames = ["listExecutions", "getExecution", "waitExecution", "cancelExecution", "removeExecution"] as const;
 const id = { type: "string", description: "Execution ID returned by execute" };
 const statuses = ["starting", "running", "completed", "failed", "cancelling", "cancelled"] as const;

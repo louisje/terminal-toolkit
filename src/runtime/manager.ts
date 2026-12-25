@@ -2,7 +2,8 @@ import type { LocalExecutionBinding, TerminalExecutionStatus } from "./execution
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { killProcessTree } from "./processTree.js";
+import { killProcessTree, runtimeDiagnostic } from "./processTree.js";
+import { spawnWindowsJobRunner, type WindowsJobRunnerSession, type WindowsJobTerminal } from "./windowsJobRunner.js";
 import { markInstance, reclaimStaleInstances } from "./retention.js";
 import { ExecutionOutput, DEFAULT_OUTPUT_LIMIT } from "./output.js";
 import { homedir } from "node:os";
@@ -57,7 +58,7 @@ export class ExecutionManager {
   private sweepTimer?: ReturnType<typeof setInterval>;
   private sweeping?: Promise<void>;
   private shutdownPromise?: Promise<void>;
-  constructor(private readonly root = join(homedir(), ".local", "state", "terminal-toolkit", "executions"), private readonly outputLimit = DEFAULT_OUTPUT_LIMIT, private readonly totalLimit = 1024 * 1024 * 1024, private readonly concurrency = 16) {}
+  constructor(private readonly root = join(homedir(), ".local", "state", "terminal-toolkit", "executions"), private readonly outputLimit = DEFAULT_OUTPUT_LIMIT, private readonly totalLimit = 1024 * 1024 * 1024, private readonly concurrency = 16, private readonly testWindowsJobRunnerPath?: string) {}
 
   private instanceDirectory(): Promise<string> {
     return this.directory ??= (async () => {
@@ -89,7 +90,14 @@ export class ExecutionManager {
     } finally { this.starting--; }
     this.sweepTimer ??= setInterval(() => { void this.sweep().catch(() => {}); }, 60_000).unref();
     let child: ChildProcess | undefined;
+    let windowsRunner: WindowsJobRunnerSession | undefined;
+    let runnerTerminal: WindowsJobTerminal | undefined;
     let finishing = false;
+    let observedExit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+    let taskkillConfirmed: boolean | undefined;
+    let cancelClosureUnconfirmed = false;
+    let cancelDrainTimer: ReturnType<typeof setTimeout> | undefined;
+    let forcedDrain = false;
     let output: ExecutionOutput | undefined;
     let collectors: Promise<void>[] = [];
     const info: ExecutionInfo = { executionId: id, tool: options.tool, status: "starting", background: false,
@@ -109,10 +117,44 @@ export class ExecutionManager {
       notified = true;
       publish(status);
     };
+    // Windows can report a successful tree kill and direct child exit while
+    // Node never receives EOF on inherited pipe handles. Give collectors a
+    // short drain window, then explicitly close only this cancelled execution's
+    // local streams. Never do this for a running or normally exiting child.
+    // Missing EOF cannot establish descendant ownership, even when taskkill
+    // reports success. Finish this forced-drain path as failed and truncated.
+    const scheduleCancelledDrain = () => {
+      if (process.platform !== "win32" || windowsRunner || !observedExit || finishing ||
+          info.status !== "cancelling" || cancelDrainTimer) return;
+      cancelDrainTimer = setTimeout(() => {
+        cancelDrainTimer = undefined;
+        if (finishing || !observedExit || info.status !== "cancelling") return;
+        forcedDrain = true;
+        cancelClosureUnconfirmed = true;
+        if (output) output.truncated = true;
+        info.error ??= taskkillConfirmed === true
+          ? "Cancelled execution exited and taskkill reported success, but pipe EOF and descendant termination were not confirmed; capture closed"
+          : "Cancelled execution exited without confirmed process-tree termination or pipe EOF; capture closed";
+        runtimeDiagnostic("execution.cancelledDrain.forceClose", { executionId: id, pid: info.pid, taskkillResult: taskkillConfirmed === undefined ? "unknown" : taskkillConfirmed ? "success" : "nonzero" });
+        child?.stdout?.destroy();
+        child?.stderr?.destroy();
+        void finish(observedExit.code, observedExit.signal);
+      }, 750);
+    };
+    const requestTreeTermination = () => {
+      if (windowsRunner) { windowsRunner.cancel(); return; }
+      if (!child?.pid || observedExit) return;
+      killProcessTree(child.pid, succeeded => {
+        taskkillConfirmed = succeeded;
+        scheduleCancelledDrain();
+      });
+    };
     const execution: Execution = { info, directory, ready, done, cancel: () => {
       if (finishing || info.finishedAt !== undefined || info.status === "cancelling") return;
       info.status = "cancelling";
-      if (child?.pid) killProcessTree(child.pid);
+      runtimeDiagnostic("execution.cancel", { executionId: id, pid: child?.pid });
+      requestTreeTermination();
+      scheduleCancelledDrain();
     }, detach: () => {
       signal?.throwIfAborted();
       if (info.status === "cancelling") throw new Error("Execution cancelled");
@@ -127,11 +169,44 @@ export class ExecutionManager {
     const finish = async (code: number | null, exitSignal: NodeJS.Signals | null, error?: Error) => {
       if (finishing || info.finishedAt !== undefined) return;
       finishing = true;
-      const cancelled = info.status === "cancelling";
-      info.exitCode = code;
-      info.signal = exitSignal;
+      if (cancelDrainTimer !== undefined) clearTimeout(cancelDrainTimer);
+      cancelDrainTimer = undefined;
+      let finalCode = code;
+      let finalSignal = exitSignal;
+      let runnerCancelled = false;
+      if (windowsRunner) {
+        try {
+          const terminal = await windowsRunner.terminal;
+          runnerTerminal = terminal;
+          if (terminal.status === "normal_exit" || terminal.status === "cancelled") {
+            if (code !== 0 || exitSignal !== null || !terminal.treeEmpty || !terminal.directSignaled ||
+                !terminal.stdoutDrained || !terminal.stderrDrained || terminal.truncated) {
+              throw new Error("Windows job runner terminal status lacked verified process-tree and output completion");
+            }
+            if (terminal.status === "cancelled") {
+              if (info.status !== "cancelling") throw new Error("Windows job runner reported unsolicited cancellation");
+              runnerCancelled = true;
+            }
+            finalCode = terminal.exitCode;
+            finalSignal = null;
+          } else {
+            if (code !== 125 || exitSignal !== null) throw new Error("Windows job runner failure exit did not match protocol");
+            info.error ??= terminal.error ?? "Windows job runner reported unverified failure";
+            if (terminal.truncated || !terminal.stdoutDrained || !terminal.stderrDrained) output!.truncated = true;
+            finalCode = terminal.exitCode;
+            finalSignal = null;
+          }
+        } catch (failure) {
+          info.error ??= failure instanceof Error ? failure.message : String(failure);
+          output!.truncated = true;
+        }
+      }
+      info.exitCode = finalCode;
+      info.signal = finalSignal;
       if (error) info.error = error.message;
+      runtimeDiagnostic("execution.finish.start", { executionId: id, pid: info.pid, code: finalCode, signal: finalSignal });
       await Promise.all(collectors);
+      runtimeDiagnostic("execution.collectors.settled", { executionId: id, pid: info.pid });
       if (output) {
         try { await output.close(); } catch (failure) { info.error ??= String(failure); }
         info.stdoutSize = output.sizes.stdout;
@@ -139,8 +214,10 @@ export class ExecutionManager {
         info.outputTruncated = output.truncated;
         info.lastOutputAt = output.lastOutputAt;
       }
-      info.status = cancelled ? "cancelled" : error || info.error || code !== 0 ? "failed" : "completed";
+      const cancelled = windowsRunner ? runnerCancelled : info.status === "cancelling";
+      info.status = cancelled ? (cancelClosureUnconfirmed ? "failed" : "cancelled") : error || info.error || finalCode !== 0 ? "failed" : "completed";
       info.finishedAt = Date.now();
+      runtimeDiagnostic("execution.finished", { executionId: id, pid: info.pid, status: info.status });
       signal?.removeEventListener("abort", onAbort);
       doneResolve();
       notify(); // Output collectors and file close have already settled.
@@ -160,25 +237,55 @@ export class ExecutionManager {
       });
       if (this.closing) throw new Error("Execution manager is shutting down");
       signal?.throwIfAborted();
-      child = spawn(options.command, options.args ?? [], { cwd: options.cwd, shell: options.shell,
-        detached: process.platform !== "win32", windowsHide: true,
-        stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+      if (process.platform === "win32" && this.testWindowsJobRunnerPath) {
+        runtimeDiagnostic("execution.backend.selected", { executionId: id, backend: "windows-go-job-object" });
+        windowsRunner = spawnWindowsJobRunner(this.testWindowsJobRunnerPath, {
+          command: options.command, args: options.args, shell: options.shell, cwd: options.cwd, input: options.input,
+          env: process.env,
+        });
+        child = windowsRunner.child;
+        void windowsRunner.ready.then(() => {
+          if (info.status === "starting") info.status = "running";
+          readyResolve();
+        }, failure => {
+          info.error ??= failure.message;
+          readyReject(failure);
+          windowsRunner?.abort();
+        });
+      } else {
+        child = spawn(options.command, options.args ?? [], { cwd: options.cwd, shell: options.shell,
+          detached: process.platform !== "win32", windowsHide: true,
+          stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+      }
       const capture = (name: "stdout" | "stderr", stream: NonNullable<ChildProcess["stdout"]>) =>
         output!.collect(name, stream).catch(error => {
+          if (forcedDrain && info.status === "cancelling") return;
           info.error ??= String(error);
-          if (child?.pid) killProcessTree(child.pid);
-        });
+          if (child?.pid && !observedExit) {
+            if (windowsRunner) { info.status = "cancelling"; windowsRunner.cancel(); }
+            else killProcessTree(child.pid);
+          }
+        }).finally(() => runtimeDiagnostic("execution.collector.done", { executionId: id, pid: info.pid, stream: name }));
       collectors = [capture("stdout", child.stdout!), capture("stderr", child.stderr!)];
       child.once("spawn", () => {
         info.pid = child?.pid;
-        if (info.status !== "cancelling") info.status = "running";
-        else if (child?.pid) killProcessTree(child.pid);
-        readyResolve();
+        if (windowsRunner) {
+          if (info.status === "cancelling") windowsRunner.cancel();
+        } else {
+          if (info.status !== "cancelling") info.status = "running";
+          else requestTreeTermination();
+          readyResolve();
+        }
       });
       child.once("error", error => { info.error = error.message; readyReject(error); });
+      child.once("exit", (code, exitSignal) => {
+        observedExit = { code, signal: exitSignal };
+        runtimeDiagnostic("execution.child.exit", { executionId: id, pid: info.pid, code, signal: exitSignal });
+        scheduleCancelledDrain();
+      });
       child.once("close", (code, exitSignal) => { void finish(code, exitSignal); });
       child.stdin?.on("error", () => { /* child may exit before consuming input */ });
-      if (options.input !== undefined) child.stdin?.end(options.input);
+      if (!windowsRunner && options.input !== undefined) child.stdin?.end(options.input);
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       readyReject(failure);
