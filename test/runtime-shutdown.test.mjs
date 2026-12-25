@@ -5,14 +5,16 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { socketPathForTest } from "./helpers.mjs";
+import { stdioFixtureEnv } from "./stdio-fixture-env.mjs";
 
 for (const mode of ["headless","owned-socket"]) {
-  test(mode + " shutdown terminates detached execution", {timeout:20000,skip:process.platform==="win32"}, async () => {
+  test(mode + " shutdown terminates detached execution", {timeout:20000}, async () => {
     const dir = await mkdtemp(join(tmpdir(),"tt-runtime-shutdown-"));
     const client = new Client({name:"runtime-shutdown",version:"1.0.0"});
     let pid;
     try {
-      await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js",...(mode==="headless"?["--headless"]:["--socket",join(dir,"mcp.sock")])],stderr:"pipe"}));
+      await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js",...(mode==="headless"?["--headless"]:["--socket",socketPathForTest(join(dir,"mcp.sock"))])],env:stdioFixtureEnv(dir),stderr:"pipe"}));
       const result = await client.callTool({name:"execute",arguments:{code:"exec sleep 120",timeout:0}});
       assert.notEqual(result.isError,true,JSON.stringify(result));
       const executionId = result.content[0].text.match(/executionId: ([\w-]+)/)[1];

@@ -4,20 +4,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnNode, sleep, waitFor, callTool, findResponse, initialize } from "./helpers.mjs";
+import { stdioFixtureEnv } from "./stdio-fixture-env.mjs";
 
 test("recording finalized at shutdown records an honest exit code and stop reason", async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "tmcp-rec-test-"));
-  const state = spawnNode(["dist/index.js", "--headless"]);
+  const state = spawnNode(["dist/index.js", "--headless"], { env: stdioFixtureEnv(outDir) });
 
   try {
     await initialize(state);
 
     callTool(state, 2, "startRecording", { mode: "always", outputDir: outDir });
-    await waitFor(() => findResponse(state, 2));
+    const start = await waitFor(() => findResponse(state, 2));
+    assert.ok(start.result && !start.result.isError, JSON.stringify(start));
 
     // Drive real terminal output so the recording has content to finalize.
     callTool(state, 3, "type", { text: "echo recorded\r" });
-    await waitFor(() => findResponse(state, 3));
+    const typed = await waitFor(() => findResponse(state, 3));
+    assert.ok(typed.result && !typed.result.isError, JSON.stringify(typed));
 
     // Wait for the output to actually reach the screen (and therefore the
     // recorder, which is wired to the same onData stream) rather than

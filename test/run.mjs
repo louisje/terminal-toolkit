@@ -31,7 +31,15 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const child = spawn(process.execPath, ["--test", "--import", "tsx", ...files], { stdio: "inherit" });
+// Optional per-run file concurrency for constrained hosts; keep the Node
+// default when unset. This does not change test deadlines or selection.
+const concurrency = process.env.TERMINAL_TOOLKIT_TEST_CONCURRENCY;
+if (concurrency !== undefined && (!/^[1-9][0-9]*$/.test(concurrency) || !Number.isSafeInteger(Number(concurrency)))) {
+  console.error("TERMINAL_TOOLKIT_TEST_CONCURRENCY must be a positive safe integer");
+  process.exit(2);
+}
+const args = ["--test", ...(concurrency ? [`--test-concurrency=${concurrency}`] : []), "--import", "tsx", ...files];
+const child = spawn(process.execPath, args, { stdio: "inherit" });
 child.on("exit", (code, signal) => {
   if (signal) process.kill(process.pid, signal);
   else process.exit(code ?? 1);

@@ -7,9 +7,10 @@ import * as fs from "fs/promises";
 import { once } from "events";
 import { createToolProxyServer } from "../src/transport/socket.ts";
 import { TerminalManager } from "../src/terminal/index.js";
+import { socketPathForTest } from "./helpers.mjs";
 
 test("createToolProxyServer forwards clientConnected notifications to the interactive notifier", async () => {
-  const socketPath = path.join(os.tmpdir(), `terminal-toolkit-test-${process.pid}-${Date.now()}.sock`);
+  const socketPath = socketPathForTest(path.join(os.tmpdir(), `terminal-toolkit-test-${process.pid}-${Date.now()}.sock`));
   const notifications: Array<{ title?: string }> = [];
   const server = createToolProxyServer(
     socketPath,
@@ -61,12 +62,12 @@ test("createToolProxyServer forwards clientConnected notifications to the intera
     }
 
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await fs.unlink(socketPath).catch(() => undefined);
+    if (process.platform !== "win32") await fs.unlink(socketPath).catch(() => undefined);
   }
 });
 test("socket operators are enabled by default for each connection", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "terminal-extra-socket-"));
-  const socketPath = path.join(dir, "proxy.sock");
+  const socketPath = socketPathForTest(path.join(dir, "proxy.sock"));
   const server = createToolProxyServer(socketPath, {} as TerminalManager);
   const clients: net.Socket[] = [];
   try {
