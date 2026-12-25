@@ -9,15 +9,17 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createToolProxyServer } from '../src/transport/socket.ts';
 import { TerminalManager } from '../src/terminal/index.ts';
+import { stdioFixtureEnv } from './stdio-fixture-env.mjs';
+import { socketPathForTest } from './helpers.mjs';
 
 for (const mode of ['headless','proxy']) {
   test(mode+' MCP warning detaches runtime tools', {timeout:20000}, async () => {
     const dir=await mkdtemp(join(tmpdir(),'tt-warning-e2e-'));
-    const path=join(dir,'proxy.sock');
+    const path=socketPathForTest(join(dir,'proxy.sock'));
     const server=mode==='proxy'?createToolProxyServer(path,new TerminalManager()):undefined;
     if(server&&!server.listening) await new Promise(r=>server.once('listening',r));
     const client=new Client({name:'warning-test',version:'1'});
-    const transport=new StdioClientTransport({command:process.execPath,args:['dist/index.js',...(server?['--mcp','--socket',path]:['--headless'])],stderr:'pipe'});
+    const transport=new StdioClientTransport({command:process.execPath,args:['dist/index.js',...(server?['--mcp','--socket',path]:['--headless'])],env:stdioFixtureEnv(dir),stderr:'pipe'});
     const send=transport.send.bind(transport);
     let requestId;
     transport.send=msg=>{

@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { stdioFixtureEnv } from './stdio-fixture-env.mjs';
 
 test('getToolStat aggregates discovery and tool usage across codemode calls', { timeout: 20000 }, async () => {
   const client = new Client({ name: 'stats-test', version: '1' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--headless', '--codemode'], stderr: 'pipe' }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--headless', '--codemode'], env: stdioFixtureEnv(), stderr: 'pipe' }));
   const evaluate = async (code,id) => {
     const result = await client.callTool({ name: 'codemode', arguments: { code }, ...(id?{_meta:{'openai/session':id}}:{}) });
     assert.equal(result.isError, false, JSON.stringify(result));

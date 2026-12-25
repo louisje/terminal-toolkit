@@ -7,17 +7,19 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { createToolProxyServer } from "../src/transport/socket.ts";
 import { TerminalManager } from "../src/terminal/index.ts";
+import { stdioFixtureEnv } from "./stdio-fixture-env.mjs";
+import { socketPathForTest } from "./helpers.mjs";
 
 const hint = (remainingMs) => ({ "terminal-toolkit/responseDeadline": {timeoutMs:120000, remainingMs, deadline:new Date(Date.now()+remainingMs).toISOString()} });
 for (const proxy of [false,true]) for (const codemode of [false,true]) {
   test(`deadline propagation: ${proxy?"socket":"headless"} ${codemode?"codemode":"standard"}`, {timeout:30000}, async () => {
     const dir=await mkdtemp(join(tmpdir(),"tt-deadline-"));
-    const socket=join(dir,"proxy.sock");
+    const socket=socketPathForTest(join(dir,"proxy.sock"));
     const manager=proxy?new TerminalManager():undefined;
     const server=manager?createToolProxyServer(socket,manager):undefined;
     if(server&&!server.listening) await new Promise((resolve,reject)=>server.once("listening",resolve).once("error",reject));
     const client=new Client({name:"deadline-test",version:"1"});
-    const transport=new StdioClientTransport({command:process.execPath,args:["dist/index.js",...(proxy?["--mcp","--socket",socket]:["--headless"]),...(codemode?["--codemode"]:[])],stderr:"pipe"});
+    const transport=new StdioClientTransport({command:process.execPath,args:["dist/index.js",...(proxy?["--mcp","--socket",socket]:["--headless"]),...(codemode?["--codemode"]:[])],env:stdioFixtureEnv(dir),stderr:"pipe"});
     try {
       await client.connect(transport);
       const call=async (name,args,remainingMs)=>client.callTool({

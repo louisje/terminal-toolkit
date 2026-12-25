@@ -7,12 +7,12 @@ import { once } from "node:events";
 import { TerminalManager } from "../src/terminal/index.ts";
 import { createToolProxyServer } from "../src/transport/socket.ts";
 import { initializeRuntimeRegistry } from "../src/runtime/registry.ts";
-import { spawnNode, initialize, callTool, findResponse, waitFor } from "./helpers.mjs";
+import { spawnNode, initialize, callTool, findResponse, waitFor, socketPathForTest } from "./helpers.mjs";
 
 for (const proxy of [false, true]) {
   test("runtime serverInfo matches execution host: " + (proxy ? "socket" : "direct"), {timeout:20000}, async () => {
     const dir = await mkdtemp(join(tmpdir(),"tt-runtime-info-"));
-    const socket = join(dir,"proxy.sock");
+    const socket = socketPathForTest(join(dir,"proxy.sock"));
     const manager = proxy ? new TerminalManager() : undefined;
     const server = manager ? createToolProxyServer(socket,manager) : undefined;
     if (server && !server.listening) await once(server,"listening");

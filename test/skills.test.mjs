@@ -6,6 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { createServer } from "../src/server.ts";
+import { socketPathForTest } from "./helpers.mjs";
 
 async function withClient(callback) {
   const {server} = createServer({codemode: true});
@@ -87,7 +88,7 @@ test("socket/client MCP mode exposes the Skills extension independently of socke
   const os = await import("node:os");
   const path = await import("node:path");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "tmcp-skills-socket-"));
-  const socketPath = path.join(dir, "server.sock");
+  const socketPath = socketPathForTest(path.join(dir, "server.sock"));
   const socketServer = net.createServer((conn) => {
     let buffer = "";
     conn.on("data", (chunk) => {
@@ -143,7 +144,7 @@ test("nested namespaces round-trip through list, get, read and reject traversal"
     }
     await fs.mkdir(path.join(home,".config","terminal-toolkit"), {recursive:true});
     await fs.writeFile(path.join(home,".config","terminal-toolkit","settings.json"), JSON.stringify({skills:roots}));
-    const env = {...process.env, HOME:home};
+    const env = {...process.env, HOME:home, USERPROFILE:home};
     delete env.TERMINAL_TOOLKIT;
     delete env.TERMINAL_TOOLKIT_SOCKET;
     await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js","--headless"],env,stderr:"pipe"}));

@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { stdioFixtureEnv } from './stdio-fixture-env.mjs';
+import { socketPathForTest } from './helpers.mjs';
 
 async function connect(args) {
   const client = new Client({ name: 'codemode-test', version: '1.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--headless', ...args], stderr: 'pipe' }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--headless', ...args], env: stdioFixtureEnv(), stderr: 'pipe' }));
   return client;
 }
 
@@ -60,13 +62,13 @@ test('codemode works through a real socket-connected MCP client', { timeout: 250
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'tmcp-codemode-'));
-  const socketPath = join(dir, 'mcp.sock');
+  const socketPath = socketPathForTest(join(dir, 'mcp.sock'));
   const manager = new TerminalManager();
   const server = createToolProxyServer(socketPath, manager);
   await new Promise((resolve, reject) => server.listening ? resolve() : server.once('listening', resolve).once('error', reject));
   const client = new Client({ name: 'codemode-socket-test', version: '1.0.0' });
   try {
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--socket', socketPath, '--codemode'], stderr: 'pipe' }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js', '--socket', socketPath, '--codemode'], env: stdioFixtureEnv(dir), stderr: 'pipe' }));
     assert.deepEqual((await client.listTools()).tools.map(x => x.name), ['codemode']);
     const value = await client.callTool({ name: 'codemode', arguments: { code: 'text(await tools.execute({code:"printf socket-ok"}))' } });
     assert.equal(value.isError, false, JSON.stringify(value));
@@ -82,7 +84,7 @@ test('codemode works through a real socket-connected MCP client', { timeout: 250
     await client.close();
     const second = new Client({name:'runtime-reconnect',version:'1.0.0'});
     try {
-      await second.connect(new StdioClientTransport({command:process.execPath,args:['dist/index.js','--socket',socketPath],stderr:'pipe'}));
+      await second.connect(new StdioClientTransport({command:process.execPath,args:['dist/index.js','--socket',socketPath],env:stdioFixtureEnv(dir),stderr:'pipe'}));
       const result = await second.callTool({name:'waitExecution',arguments:{executionId}});
       assert.notEqual(result.isError,true,JSON.stringify(result));
       const info = JSON.parse(result.content[0].text);
@@ -90,7 +92,7 @@ test('codemode works through a real socket-connected MCP client', { timeout: 250
       const read = await second.callTool({name:'read',arguments:{path:info.paths.stdout}});
       assert.equal(read.content[0].text,'background-ok');
     } finally { await second.close(); }
-    await client.connect(new StdioClientTransport({command:process.execPath,args:['dist/index.js','--socket',socketPath,'--codemode'],stderr:'pipe'}));
+    await client.connect(new StdioClientTransport({command:process.execPath,args:['dist/index.js','--socket',socketPath,'--codemode'],env:stdioFixtureEnv(dir),stderr:'pipe'}));
     const info = JSON.parse(await invoke('text(await tools.waitExecution('+args+'))'));
     assert.equal(info.status,'completed');
     const path = info.paths.stdout;
