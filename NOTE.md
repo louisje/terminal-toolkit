@@ -6,6 +6,8 @@
 
 ### Windows AMD64 / MSYS2 原生驗收（W1，2026-12-25）
 
+- 2026-12-26 00:25：W1-J1 Windows AMD64 native runner source prototype 已產出 `native/windows-job-runner`（Go1.27.4、x/sys v0.49.0）；實際 gofmt/build/test exit 0、entrypoint 2/2 PASS（child stdin 獨立、正常 exit7、control EOF cancel）、temp Job proof 三組 exit0（parent-exit descendants pipe EOF、assignment fail-before-resume marker absent、control EOF+kill-on-close）。`/tmp/tt-job-object-runner-w1j1` 15 個產物/日誌 SHA 全部核對，manifest 另 5 個 source 路徑按實際 repo bytes 核對完全一致；runner test SHA `98fe05b01ec2a0ea8f8199d1301747d6e66085af93a42466bcd17627836b234d`，binary `344fe47d3bbd2b672f9668ae201b9be2605833adbd0337aaf8b30ef4200e1b47`。原型審查仍見取消後無界 monitor、reader wait 可能阻塞，以及 direct exit code 125/130 與取消/錯誤狀態混淆、即時 stdin 尚未整合等缺口；W1-J2 已派 child 01a2ae07-2bac-70ef-8a20-885fbf85fa65 補 private control/status、bounded cleanup、separate streamed input 與真實 native regression。Native source 尚在開發，不提交未完成程式或暫存 exe；不將兩個原型測試視為 W1 整體 PASS。Production NO-GO。
+
 - 2026-12-26 00:11（Louis 更新決策）：本輪只完成 Go backend，保留未來 profile/backend 切換設計。Node-API addon 實作與 ABI/交付驗收列 USER_DEFERRED（非 PASS），不阻礙 Production。Windows AMD64 Go 所有權、取消、包裝/驗收及其他未豁免門檻照常；已通知開發任務。
 
 - 2026-12-26 00:09（Louis）：Windows Job Object 兩個 backend 都做，profile 切換；預設 Go companion，Node-API addon 接續階段，兩者共用 ownership/cancellation/collector 契約。選擇後不可因缺件或 ABI 不符而靜默 fallback；欄位和優先序按既有 Toolkit schema 確定。已通知現任工作對話先完成 Go，不同時啟動 addon；不修改使用中 profile、WinSW 或服務。2027-01-01 GitHub Actions 配額重置提醒已安排，macOS/Windows ARM64/正式 CI 保持 USER_DEFERRED，待 Louis 確認配額恢復再驗收。
