@@ -14,6 +14,7 @@
 
 - [ ] W1 原生工具鏈、建置、跨平台 CLI/Runtime、搜尋與 VFS 專項，以及 Tunnel Windows build/回歸。Tunnel 原生 `go test -p 1 ./... -count=1` 完整回歸 exit 0（64 有測試 package OK／13 無測試檔／0 FAIL），Job Object 與 native compile PASS；保留原兩輪失敗證據。Toolkit 原完整 196 PASS/14 SKIP/53 FAIL；第二輪實際 npm test（逐檔 serial）已達 258 PASS/10 既有 SKIP/1 FAIL，唯一 timeout-warning-e2e 結束／取消回收仍待修正，原兩輪證據保留。W1 尚未結案，詳見 NOTE。
   - [ ] W1-J1：Louis 核准的 Windows Go companion runner（[設計及接受條件](docs/windows-job-runner-design.md)），先 suspended create/Job assign/resume、不可 breakaway、kill-on-close 和樹/handle 空集合合成證明；assignment 失敗須在命令未執行前 fail closed。
+  - [x] W1-J1 原生 source/ownership PoC 及 W1-J2 私有 pipe endpoint 原生 14/14 PASS；此僅 native runner acceptance，不等於 Toolkit manager 整合或交付。
   - [ ] W1-J2：隔離 control channel、stdin/stdout/stderr、exit code、取消／parent EOF／正常及異常結束；Tree-empty + collectors settle 才宣告成功，未確認按 failed/truncated 回報，不回退不受控 spawn。
   - [ ] W1-J3：整合 Toolkit Windows execution manager，保留 POSIX 既有行為、deadline/skip/原工具契約，超時警告與取消回歸、完整 npm test。
   - [ ] W1-J4（USER_DEFERRED，非 Production blocker）：本輪 Go-only，保留共用 Windows Job Object backend contract 及未來 Toolkit profile 選擇設計（`go-companion` 預設、`node-addon` 待辦）。不宣稱後端可用或已驗；實作及 Node/Bun ABI、架構、載入、取消/輸出驗收另行進行，不靜默退回非受控 spawn。
