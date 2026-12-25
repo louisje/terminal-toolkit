@@ -1,12 +1,12 @@
-# Windows execution ownership: Go companion runner
+# Windows execution ownership: selectable Job Object backends
 
-Status: approved design direction (Louis, 2026-12-25 23:57 Taipei); implementation and acceptance pending.
+Status: approved Go-first design (Louis, 2026-12-25 23:57 Taipei); 2026-12-26 00:09 Taipei extension to two selectable backends; implementation and acceptance pending.
 
 ## Problem and scope
 
 Windows `taskkill /T /F` may report success or failure while the direct child exits and descendant processes still hold the output pipe handles. Direct PID exit, taskkill exit code, and forced closure of local pipes do not attest that the process tree is empty. A controlled Python fixture reproduced this condition and stale-root taskkill did not stop the marked descendant. The original npm test result (258 PASS, 10 SKIP, 1 failed worker) and targeted failures remain evidence, not acceptance.
 
-The approved solution is a prebuilt Go companion for Windows execution, not a Node-API addon. It is part of the Toolkit distribution and does not require the installed user to have Go. Windows AMD64 is the current qualification target. POSIX routing remains unchanged. macOS, Windows ARM64, and formal remote CI are user-deferred follow-ups and do not block this production decision; native Windows AMD64 gates and signer/trust/Hosted Control Plane are not waived.
+The first implementation and default is a prebuilt Go companion for Windows execution. It is part of the Toolkit distribution and does not require the installed user to have Go. Louis subsequently requested both Go companion and Node-API addon backends, selected by profile. Implement the addon after the Go backend meets its acceptance criteria; both must satisfy the same execution ownership contract. Windows AMD64 is the current qualification target. POSIX routing remains unchanged. macOS, Windows ARM64, and formal remote CI are user-deferred follow-ups and do not block this production decision; native Windows AMD64 gates and signer/trust/Hosted Control Plane are not waived.
 
 ## W1-J1: ownership before execution
 
@@ -23,6 +23,13 @@ The approved solution is a prebuilt Go companion for Windows execution, not a No
 - Preserve exact direct exit code and output where possible. Report truncation separately. Report cancelled only after direct process termination, Job active count zero and output collectors settle; otherwise return explicit failed/unconfirmed with bounded cleanup, not indefinite cancelling.
 - Real regression tests must use isolated homes, pipes and fixture process trees. Test normal output and exit, stdin, concurrent jobs, direct-parent exit while descendants hold pipes, cancellation, EOF, failed assignment before execution, runner crash, nested Job constraints, handle leaks, and bounded output. Verify no interference with neighboring synthetic jobs.
 - The current Windows fallback experiments are not production acceptance and must not be merged as a successful cancellation solution.
+
+## W1-J4: selectable backend and Node-API addon (follow-on)
+
+- Define a shared execution backend interface and a validated Toolkit profile field. Proposed values are `go-companion` (default) and `node-addon`; confirm exact field name and configuration precedence against existing schema before implementation. Do not use the Tunnel transport mode as this selector or require WinSW XML overrides.
+- Verify each backend against the same ownership, process completion, cancellation and isolated fixture contract. Node-API support must be independently validated for the intended Node/Bun versions and native architecture, including load/ABI failure, package install/upgrade and artifact integrity.
+- Invalid or unavailable selected backend fails explicitly before executing the payload. No silent fallback to an unmanaged child or between selected implementations. POSIX routing remains unchanged.
+- Complete Go W1-J1–J3 first; then implement and validate the addon and profile switch. The exact timing of the optional backend relative to production release is a separate release-readiness decision, not a passed test.
 
 ## W2: companion packaging and trust
 

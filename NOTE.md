@@ -6,6 +6,8 @@
 
 ### Windows AMD64 / MSYS2 原生驗收（W1，2026-12-25）
 
+- 2026-12-26 00:09（Louis）：Windows Job Object 兩個 backend 都做，profile 切換；預設 Go companion，Node-API addon 接續階段，兩者共用 ownership/cancellation/collector 契約。選擇後不可因缺件或 ABI 不符而靜默 fallback；欄位和優先序按既有 Toolkit schema 確定。已通知現任工作對話先完成 Go，不同時啟動 addon；不修改使用中 profile、WinSW 或服務。2027-01-01 GitHub Actions 配額重置提醒已安排，macOS/Windows ARM64/正式 CI 保持 USER_DEFERRED，待 Louis 確認配額恢復再驗收。
+
 - 23:59（Louis 明確決策）：macOS、Windows ARM64、正式遠端 CI 皆僅後續待辦，USER_DEFERRED（未驗收，非 PASS），不阻擋 Production 判定或本輪結案；macOS 待實機、Windows ARM64/正式 CI 待 GitHub 配額回復。此決策僅豁免三項前置門檻，未授權跳過目前 Windows AMD64 Job Object／W1–W4、獨立簽署、Hosted Control Plane 等其他門檻，也不等於現在已 Production GO。
 
 - 23:57（Louis 明確核准）：採 Go companion runner 作 Windows Job Object 產品架構，runner 預建隨 Toolkit 交付，終端使用者無需 Go；Windows AMD64 優先，macOS/Windows ARM64/外部 CI 本輪 USER_DEFERRED、保留後續待辦。已派同一 child 01a2adea-3ca5-77bc-ab0d-784da9766cf4 接續原生 runner source/固定依賴/合成驗收，根線負責 TS integration、packaging/Git/docs。成功需 CREATE_SUSPENDED→assign→resume、不可 breakaway、Job active=0 + direct child reaped + output collector settle；失敗前命令不執行，失敗/截斷明確呈現，不回退 unowned spawn。不變更 POSIX 路徑、正式 WinSW/現行服務／發行。持久產品實作尚未驗收。
