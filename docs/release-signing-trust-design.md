@@ -51,3 +51,7 @@ Versioned schema v1: `policyId`, `schemaVersion`, `attestation{issuer, repositor
 - S5 Production evaluation: only after real signer trust, verified remote identity evidence and independent hosted/control-plane/deployment authorization. User-deferred macOS, Windows ARM64 and formal CI remain non-PASS and nonblocking per Louis's 12/25 decision; they are not waived proof of a signer. Jan 1 quota check is separate.
 
 S0 code-read only; no new S1 fixture or live trust verification has been run. Prior local candidate passes remain scoped. Waiting for the owner's design choice before provisioning actual identity; safe synthetic contract work may proceed independently with no production trust pins.
+
+## Toolkit S1 scoped local result (2026-12-26)
+
+- Opt-in external verifier scripts/verify-package-attestation.sh and synthetic scripts/package-attestation-test.sh passed on Windows AMD64. Explicit preview/stable profiles, certificate repository ID 1144785498 and signed source/workflow/digest/subject policy. No extraction or installation. Test-only fake gh is not a real signature verification; actual GitHub bundle, trusted bootstrap, same npm tarball release and package-member verification remain S2. Requires a real Python 3 on PATH; on this Windows host the isolated test put /ucrt64/bin before the WindowsApps alias (no global PATH change).
