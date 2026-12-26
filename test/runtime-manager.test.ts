@@ -4,7 +4,8 @@ import { mkdtemp, readFile, rm, mkdir, writeFile, readdir } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reclaimStaleInstances } from "../src/runtime/retention.ts";
-import { ExecutionManager } from "../src/runtime/manager.ts";
+import { ExecutionManager, inspectWindowsRunnerCompletion } from "../src/runtime/manager.ts";
+import type { WindowsJobTerminal } from "../src/runtime/windowsJobRunner.ts";
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS, runForeground } from "../src/runtime/foreground.ts";
 import { withDeadline, DEADLINE_MARGIN_MS } from "../src/runtime/deadline.ts";
 import { handleRuntimeManagement } from "../src/tools/runtime.ts";
@@ -20,6 +21,58 @@ async function fixture(t: import("node:test").TestContext, limit?: number) {
   return manager;
 }
 const options = (code: string) => ({ tool: "execute" as const, command: process.execPath, args: ["-e", code], cwd: process.cwd() });
+
+const verifiedRunnerTerminal = (status: "normal_exit" | "cancelled" = "normal_exit"): WindowsJobTerminal => ({
+  type: "terminal", status, exitCode: 0, treeEmpty: true, directSignaled: true,
+  stdoutDrained: true, stderrDrained: true, truncated: false,
+});
+
+test("Windows runner completion diagnostics reject each unverified terminal condition", () => {
+  const allowedKeys = ["runnerProcessExitCode", "runnerProcessSignal", "terminalStatus", "terminalComplete",
+    "treeEmpty", "directSignaled", "stdoutDrained", "stderrDrained", "truncated"].sort();
+  for (const status of ["normal_exit", "cancelled"] as const) {
+    const accepted = inspectWindowsRunnerCompletion(0, null, verifiedRunnerTerminal(status));
+    assert.equal(accepted.verified, true);
+    assert.equal(accepted.protocolConsistent, true);
+    assert.equal(accepted.diagnostic.terminalStatus, status);
+  }
+  const base = verifiedRunnerTerminal();
+  const failedWithUntrustedText: WindowsJobTerminal = { ...base, status: "failed", error: "secret-sentinel-payload" };
+  const cases: Array<{ name: string; code: number | null; signal: NodeJS.Signals | null; terminal: WindowsJobTerminal | undefined; protocolConsistent: boolean }> = [
+    { name: "runner exit code", code: 125, signal: null, terminal: base, protocolConsistent: false },
+    { name: "runner signal", code: 0, signal: "SIGTERM", terminal: base, protocolConsistent: false },
+    { name: "tree evidence", code: 0, signal: null, terminal: { ...base, treeEmpty: false }, protocolConsistent: true },
+    { name: "direct process evidence", code: 0, signal: null, terminal: { ...base, directSignaled: false }, protocolConsistent: true },
+    { name: "stdout drain evidence", code: 0, signal: null, terminal: { ...base, stdoutDrained: false }, protocolConsistent: true },
+    { name: "stderr drain evidence", code: 0, signal: null, terminal: { ...base, stderrDrained: false }, protocolConsistent: true },
+    { name: "truncated output", code: 0, signal: null, terminal: { ...base, truncated: true }, protocolConsistent: true },
+    { name: "missing terminal", code: 125, signal: null, terminal: undefined, protocolConsistent: false },
+    { name: "failed-frame exit mismatch", code: 0, signal: null, terminal: failedWithUntrustedText, protocolConsistent: false },
+    { name: "failed-frame signal mismatch", code: 125, signal: "SIGTERM", terminal: failedWithUntrustedText, protocolConsistent: false },
+    { name: "failed terminal with arbitrary error text", code: 125, signal: null, terminal: failedWithUntrustedText, protocolConsistent: true },
+  ];
+  for (const item of cases) {
+    const inspected = inspectWindowsRunnerCompletion(item.code, item.signal, item.terminal);
+    assert.equal(inspected.verified, false, item.name);
+    assert.equal(inspected.protocolConsistent, item.protocolConsistent, item.name);
+    assert.deepEqual(Object.keys(inspected.diagnostic).sort(), allowedKeys, item.name);
+    assert.equal(JSON.stringify(inspected.diagnostic).includes("secret-sentinel-payload"), false, item.name);
+    assert.equal(typeof inspected.diagnostic.terminalComplete, "boolean", item.name);
+    assert.equal(typeof inspected.diagnostic.treeEmpty, "boolean", item.name);
+    assert.equal(typeof inspected.diagnostic.directSignaled, "boolean", item.name);
+    assert.equal(typeof inspected.diagnostic.stdoutDrained, "boolean", item.name);
+    assert.equal(typeof inspected.diagnostic.stderrDrained, "boolean", item.name);
+    assert.equal(typeof inspected.diagnostic.truncated, "boolean", item.name);
+  }
+  const malformed = { ...verifiedRunnerTerminal(), status: ["normal_exit", "secret-sentinel-payload"] } as unknown as WindowsJobTerminal;
+  const malformedStatus = inspectWindowsRunnerCompletion(125, null, malformed);
+  assert.equal(malformedStatus.protocolConsistent, false);
+  assert.equal(malformedStatus.diagnostic.terminalStatus, "unknown");
+  assert.equal(JSON.stringify(malformedStatus.diagnostic).includes("secret-sentinel-payload"), false);
+  const missing = inspectWindowsRunnerCompletion(125, null, undefined).diagnostic;
+  assert.equal(missing.terminalStatus, "unknown");
+  assert.equal(missing.terminalComplete, false);
+});
 
 test("stale instance cleanup preserves live and unknown owners", async t => {
   const root = await mkdtemp(join(tmpdir(), "tt-stale-"));

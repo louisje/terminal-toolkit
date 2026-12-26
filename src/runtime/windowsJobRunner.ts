@@ -33,6 +33,11 @@ export interface WindowsJobTerminal {
   error?: string;
 }
 
+export function isWindowsJobTerminalStatus(value: unknown): value is WindowsJobTerminal["status"] {
+  return typeof value === "string" &&
+    (value === "normal_exit" || value === "cancelled" || value === "failed");
+}
+
 type PackagedRunnerManifest = {
   schemaVersion: number;
   toolkitVersion: string;
@@ -311,10 +316,10 @@ export function spawnWindowsJobRunner(runnerPath: string, options: WindowsJobOpt
               continue;
             }
             if (frame.type !== "terminal" || terminalSeen) throw new Error("Windows job runner sent invalid or duplicate terminal frame");
-            const validStatus = ["normal_exit", "cancelled", "failed"].includes(String(frame.status));
+            if (!isWindowsJobTerminalStatus(frame.status)) throw new Error("Windows job runner terminal frame is incomplete");
             const evidence = [frame.treeEmpty, frame.directSignaled, frame.stdoutDrained, frame.stderrDrained, frame.truncated];
-            if (!validStatus || (frame.status === "failed" ? typeof frame.error !== "string" || frame.error.length === 0 :
-                !Number.isInteger(frame.exitCode) || evidence.some(value => typeof value !== "boolean"))) {
+            if (frame.status === "failed" ? typeof frame.error !== "string" || frame.error.length === 0 :
+                !Number.isInteger(frame.exitCode) || evidence.some(value => typeof value !== "boolean")) {
               throw new Error("Windows job runner terminal frame is incomplete");
             }
             terminalSeen = true;
@@ -326,7 +331,7 @@ export function spawnWindowsJobRunner(runnerPath: string, options: WindowsJobOpt
             if (buffer.length !== 0) throw new Error("Windows job runner sent trailing status bytes after terminal frame");
             terminalFrame = {
               type: "terminal",
-              status: frame.status as WindowsJobTerminal["status"],
+              status: frame.status,
               exitCode: frame.exitCode === undefined ? 0 : frame.exitCode as number,
               treeEmpty: frame.treeEmpty === true,
               directSignaled: frame.directSignaled === true,

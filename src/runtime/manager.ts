@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { killProcessTree, runtimeDiagnostic } from "./processTree.js";
-import { resolvePackagedWindowsJobRunner, spawnWindowsJobRunner, type WindowsJobRunnerSession, type WindowsJobTerminal } from "./windowsJobRunner.js";
+import { isWindowsJobTerminalStatus, resolvePackagedWindowsJobRunner, spawnWindowsJobRunner, type WindowsJobRunnerSession, type WindowsJobTerminal } from "./windowsJobRunner.js";
 import { markInstance, reclaimStaleInstances } from "./retention.js";
 import { ExecutionOutput, DEFAULT_OUTPUT_LIMIT } from "./output.js";
 import { homedir } from "node:os";
@@ -45,6 +45,45 @@ export interface Execution {
 }
 
 
+
+export interface WindowsRunnerCompletionDiagnostic extends Record<string, string | number | boolean | null> {
+  runnerProcessExitCode: number | null;
+  runnerProcessSignal: NodeJS.Signals | null;
+  terminalStatus: WindowsJobTerminal["status"] | "unknown";
+  terminalComplete: boolean;
+  treeEmpty: boolean;
+  directSignaled: boolean;
+  stdoutDrained: boolean;
+  stderrDrained: boolean;
+  truncated: boolean;
+}
+
+export function inspectWindowsRunnerCompletion(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  terminal: WindowsJobTerminal | undefined,
+): { verified: boolean; protocolConsistent: boolean; diagnostic: WindowsRunnerCompletionDiagnostic } {
+  const diagnostic: WindowsRunnerCompletionDiagnostic = {
+    runnerProcessExitCode: code,
+    runnerProcessSignal: signal,
+    terminalStatus: terminal && isWindowsJobTerminalStatus(terminal.status) ? terminal.status : "unknown",
+    terminalComplete: terminal !== undefined,
+    treeEmpty: terminal?.treeEmpty === true,
+    directSignaled: terminal?.directSignaled === true,
+    stdoutDrained: terminal?.stdoutDrained === true,
+    stderrDrained: terminal?.stderrDrained === true,
+    truncated: terminal?.truncated === true,
+  };
+  const terminalStatus = terminal && isWindowsJobTerminalStatus(terminal.status) ? terminal.status : "unknown";
+  const normalOrCancelled = terminalStatus === "normal_exit" || terminalStatus === "cancelled";
+  const protocolConsistent = terminal !== undefined && (
+    normalOrCancelled ? code === 0 && signal === null :
+    terminalStatus === "failed" && code === 125 && signal === null
+  );
+  const verified = protocolConsistent && normalOrCancelled && diagnostic.treeEmpty &&
+    diagnostic.directSignaled && diagnostic.stdoutDrained && diagnostic.stderrDrained && !diagnostic.truncated;
+  return { verified, protocolConsistent, diagnostic };
+}
 
 // Internal foundation only; public routing, quotas and retention follow in later phases.
 export class ExecutionManager {
@@ -179,8 +218,9 @@ export class ExecutionManager {
           const terminal = await windowsRunner.terminal;
           runnerTerminal = terminal;
           if (terminal.status === "normal_exit" || terminal.status === "cancelled") {
-            if (code !== 0 || exitSignal !== null || !terminal.treeEmpty || !terminal.directSignaled ||
-                !terminal.stdoutDrained || !terminal.stderrDrained || terminal.truncated) {
+            const completion = inspectWindowsRunnerCompletion(code, exitSignal, terminal);
+            if (!completion.verified) {
+              runtimeDiagnostic("execution.windowsRunner.terminalRejected", completion.diagnostic);
               throw new Error("Windows job runner terminal status lacked verified process-tree and output completion");
             }
             if (terminal.status === "cancelled") {
@@ -190,13 +230,21 @@ export class ExecutionManager {
             finalCode = terminal.exitCode;
             finalSignal = null;
           } else {
-            if (code !== 125 || exitSignal !== null) throw new Error("Windows job runner failure exit did not match protocol");
+            if (!inspectWindowsRunnerCompletion(code, exitSignal, terminal).protocolConsistent) {
+              runtimeDiagnostic("execution.windowsRunner.terminalRejected",
+                inspectWindowsRunnerCompletion(code, exitSignal, terminal).diagnostic);
+              throw new Error("Windows job runner failure exit did not match protocol");
+            }
             info.error ??= terminal.error ?? "Windows job runner reported unverified failure";
             if (terminal.truncated || !terminal.stdoutDrained || !terminal.stderrDrained) output!.truncated = true;
             finalCode = terminal.exitCode;
             finalSignal = null;
           }
         } catch (failure) {
+          if (runnerTerminal === undefined) {
+            runtimeDiagnostic("execution.windowsRunner.terminalRejected",
+              inspectWindowsRunnerCompletion(code, exitSignal, undefined).diagnostic);
+          }
           info.error ??= failure instanceof Error ? failure.message : String(failure);
           output!.truncated = true;
         }

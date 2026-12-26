@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExecutionManager } from '../src/runtime/manager.ts';
 import { discoverRuntimes } from '../src/runtime/registry.ts';
-import { decodeWindowsJobStatusChunk, resolvePackagedWindowsJobRunner, selectPackagedRunnerAssetDirectory, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
+import { decodeWindowsJobStatusChunk, isWindowsJobTerminalStatus, resolvePackagedWindowsJobRunner, selectPackagedRunnerAssetDirectory, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
 
 const expectedRunnerSha256 = '3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b';
 
@@ -94,6 +94,12 @@ if (process.platform === 'win32') {
 
   test('status decoder rejects malformed, duplicate, and trailing terminal frames', () => {
     const terminal = Buffer.from(JSON.stringify({ type: 'terminal', status: 'normal_exit' }) + '\n');
+    assert.equal(isWindowsJobTerminalStatus('normal_exit'), true);
+    assert.equal(isWindowsJobTerminalStatus('cancelled'), true);
+    assert.equal(isWindowsJobTerminalStatus('failed'), true);
+    for (const malformed of [['normal_exit'], ['normal_exit', 'secret-sentinel-payload'], { status: 'normal_exit' }, new String('normal_exit'), null, 0]) {
+      assert.equal(isWindowsJobTerminalStatus(malformed), false);
+    }
     const decoded = decodeWindowsJobStatusChunk(Buffer.alloc(0), terminal, false);
     assert.equal(decoded.terminalSeen, true);
     assert.equal(decoded.frames.length, 1);

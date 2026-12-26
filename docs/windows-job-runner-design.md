@@ -24,6 +24,12 @@ The first implementation and default is a prebuilt Go companion for Windows exec
 - Real regression tests must use isolated homes, pipes and fixture process trees. Test normal output and exit, stdin, concurrent jobs, direct-parent exit while descendants hold pipes, cancellation, EOF, failed assignment before execution, runner crash, nested Job constraints, handle leaks, and bounded output. Verify no interference with neighboring synthetic jobs.
 - The current Windows fallback experiments are not production acceptance and must not be merged as a successful cancellation solution.
 
+## Opt-in status diagnostics
+
+Set TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS=1 in the process environment to enable the existing metadata-only runtime diagnostic stream. Windows runner terminal rejection records use the fixed event execution.windowsRunner.terminalRejected and only expose runner exit code/signal, a bounded terminal status enum (normal_exit, cancelled, failed, or unknown), terminal-complete state, and tree/direct-child/output-drain/truncation booleans. They do not include commands, working directories, payloads, stdout/stderr, environment values, or pipe names.
+
+This diagnostic is opt-in observability. It does not relax completion checks, identify the cause of a prior status error by itself, or prove that a live incident is fixed.
+
 ## W1-J4: selectable backend design and Node-API addon (USER_DEFERRED implementation)
 
 - Define a shared execution backend interface and a validated Toolkit profile field. Proposed values are `go-companion` (default) and `node-addon`; confirm exact field name and configuration precedence against existing schema before implementation. Do not use the Tunnel transport mode as this selector or require WinSW XML overrides.

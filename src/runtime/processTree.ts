@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 // Opt-in, metadata-only lifecycle diagnostics. Never include command lines,
 // request bodies, credentials or output. Disabled for normal invocations.
-export function runtimeDiagnostic(event: string, fields: Record<string, string | number | null | undefined>): void {
+export function runtimeDiagnostic(event: string, fields: Record<string, string | number | boolean | null | undefined>): void {
   if (process.env.TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS !== "1") return;
   try { process.stderr.write("[tt-runtime-diagnostic] " + JSON.stringify({ event, at: Date.now(), ...fields }) + "\n"); }
   catch { /* diagnostics must not change lifecycle semantics */ }
