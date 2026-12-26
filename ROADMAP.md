@@ -6,7 +6,7 @@
 
 ### Personal Production (Louis approved 2026-12-26 19:20)
 - [x] PP-0 Windows Git direct-install runner resolution and offline diagnose, isolated native MCP regression + npm pack artifact inspection PASS.
-  - [ ] Verify fresh GitHub bunx candidate after reviewed push and user-controlled service restart; never repair live cache by hand.
+  - [x] Fresh GitHub bunx candidate and actual live routed MCP execute verified 2026-12-26 20:30 (2d140bc, multiplexed; interactive Socket Server). Standalone service account/lifecycle remains PP-1/PP-2.
 - [ ] PP-1 security/dependency review and parent-child credentials isolation; least-privilege service identity.
 - [ ] PP-2 representative real MCP lifecycle, long/short request, cancellation, reconnect and context isolation.
 - [ ] PP-3 pinned source/lock/artifact, isolated install and rollback; practical diagnostics. Personal Production acceptance is closure. Public Release/signing/unused Hosted Control Plane and deferred platforms/CI are optional follow-on, not PASS; no independent release mandatory.
