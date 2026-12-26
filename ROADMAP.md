@@ -4,6 +4,13 @@
 
 ## Planned
 
+### Personal Production (Louis approved 2026-12-26 19:20)
+- [x] PP-0 Windows Git direct-install runner resolution and offline diagnose, isolated native MCP regression + npm pack artifact inspection PASS.
+  - [ ] Verify fresh GitHub bunx candidate after reviewed push and user-controlled service restart; never repair live cache by hand.
+- [ ] PP-1 security/dependency review and parent-child credentials isolation; least-privilege service identity.
+- [ ] PP-2 representative real MCP lifecycle, long/short request, cancellation, reconnect and context isolation.
+- [ ] PP-3 pinned source/lock/artifact, isolated install and rollback; practical diagnostics. Personal Production acceptance is closure. Public Release/signing/unused Hosted Control Plane and deferred platforms/CI are optional follow-on, not PASS; no independent release mandatory.
+
 ### S — Release signing and trust
 - [x] S0 盤點完成；依 Louis 最新要求採 GitHub OIDC keyless＋人工核准，不額外管理私鑰：[Release signing and trust policy](docs/release-signing-trust-design.md)。
 - [ ] S1 本機 synthetic fixture policy/schema、既有 verifier binding、拒絕錯 identity/digest/subject/unknown/revoked/replayed key；不修改正式預設。

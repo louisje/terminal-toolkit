@@ -3,14 +3,59 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExecutionManager } from '../src/runtime/manager.ts';
 import { discoverRuntimes } from '../src/runtime/registry.ts';
-import { decodeWindowsJobStatusChunk, resolvePackagedWindowsJobRunner, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
+import { decodeWindowsJobStatusChunk, resolvePackagedWindowsJobRunner, selectPackagedRunnerAssetDirectory, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
 
 const expectedRunnerSha256 = '3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b';
+
+test('runner asset layout selects Git source only when generated runner directory is wholly absent', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'tt-runner-layout-'));
+  try {
+    const sourceAssets = join(root, 'native');
+    const outputAssets = join(root, 'dist', 'native');
+    const sourceTarget = join(sourceAssets, 'windows-job-runner', 'win32-x64');
+    const outputTarget = join(outputAssets, 'windows-job-runner', 'win32-x64');
+    const manifest = await readFile(join(process.cwd(), 'native/windows-job-runner/win32-x64/runner-manifest.json'));
+    const binary = await readFile(join(process.cwd(), 'native/windows-job-runner/win32-x64/tt-job-runner.exe'));
+    const packageBytes = await readFile(join(process.cwd(), 'package.json'));
+    await mkdir(sourceTarget, { recursive: true });
+    await writeFile(join(sourceTarget, 'runner-manifest.json'), manifest);
+    await writeFile(join(sourceTarget, 'tt-job-runner.exe'), binary);
+    const select = () => selectPackagedRunnerAssetDirectory(root, join(root, 'dist'), 'output');
+    const verifySelected = async () => {
+      const dir = join(select(), 'windows-job-runner', 'win32-x64');
+      verifyPackagedWindowsJobRunner(await readFile(join(dir, 'runner-manifest.json')), packageBytes, await readFile(join(dir, 'tt-job-runner.exe')));
+    };
+    assert.equal(selectPackagedRunnerAssetDirectory(root, join(root, 'src', 'runtime'), 'source'), sourceAssets);
+    assert.equal(select(), sourceAssets);
+    await verifySelected();
+
+    // An empty or partly populated output directory is damaged, not a Git
+    // source checkout. The intact root pair must not be silently selected.
+    await mkdir(outputTarget, { recursive: true });
+    assert.equal(select(), outputAssets);
+    await assert.rejects(verifySelected, { code: 'ENOENT' });
+    await writeFile(join(outputTarget, 'runner-manifest.json'), manifest);
+    await assert.rejects(verifySelected, { code: 'ENOENT' });
+
+    await writeFile(join(outputTarget, 'tt-job-runner.exe'), binary);
+    await verifySelected();
+    await writeFile(join(outputTarget, 'runner-manifest.json'), Buffer.concat([manifest, Buffer.from('x')]));
+    await assert.rejects(verifySelected, /manifest SHA256 mismatch/);
+    await writeFile(join(outputTarget, 'runner-manifest.json'), manifest);
+    const corrupt = Buffer.from(binary);
+    corrupt[0] ^= 0xff;
+    await writeFile(join(outputTarget, 'tt-job-runner.exe'), corrupt);
+    await assert.rejects(verifySelected, /binary SHA256 mismatch/);
+    assert.equal(select(), outputAssets);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 async function withVerifiedTestRunner(run) {
   const root = await mkdtemp(join(tmpdir(), 'tt-win-job-test-runner-'));

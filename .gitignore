@@ -27,6 +27,7 @@ coverage/
 /dist/**
 !/dist/index.js
 !/dist/index.js.map
+!/dist/diagnose.js
 !/dist/codemode-worker.js
 !/dist/quickjs.wasm
 !/dist/utils/

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -66,6 +66,28 @@ export function verifyPackagedWindowsJobRunner(manifestBytes: Buffer, packageByt
   if (runnerHash !== manifest.sha256) throw new Error("Packaged Windows Job Object runner binary SHA256 mismatch");
 }
 
+type RunnerAssetLayout = "source" | "output";
+
+// Only the complete absence of the generated runner directory permits the
+// tracked Git source layout. Never hide I/O errors, an incomplete dist pair,
+// or a failed verification by trying a different candidate.
+export function selectPackagedRunnerAssetDirectory(
+  packageDirectory: string,
+  moduleDirectory: string,
+  layout: RunnerAssetLayout,
+): string {
+  const sourceAssets = path.join(packageDirectory, "native");
+  if (layout === "source") return sourceAssets;
+  const outputAssets = path.join(moduleDirectory, "native");
+  try {
+    lstatSync(path.join(outputAssets, "windows-job-runner"));
+    return outputAssets;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return sourceAssets;
+  }
+}
+
 export function resolvePackagedWindowsJobRunner(): string {
   if (process.platform !== "win32" || process.arch !== "x64") {
     throw new Error(`Windows Job Object runner is unavailable for ${process.platform}/${process.arch}`);
@@ -75,7 +97,11 @@ export function resolvePackagedWindowsJobRunner(): string {
   const outputModule = path.basename(moduleDirectory) === "dist";
   if (!sourceModule && !outputModule) throw new Error("Windows Job Object runner must be resolved from the Toolkit package module");
   const packageDirectory = sourceModule ? path.resolve(moduleDirectory, "..", "..") : path.dirname(moduleDirectory);
-  const assetDirectory = sourceModule ? path.join(packageDirectory, "native") : path.join(moduleDirectory, "native");
+  const assetDirectory = selectPackagedRunnerAssetDirectory(
+    packageDirectory,
+    moduleDirectory,
+    sourceModule ? "source" : "output",
+  );
   const manifestPath = path.join(assetDirectory, "windows-job-runner", "win32-x64", "runner-manifest.json");
   const runnerPath = path.join(assetDirectory, "windows-job-runner", "win32-x64", "tt-job-runner.exe");
   try {

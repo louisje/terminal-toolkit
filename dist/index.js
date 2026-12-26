@@ -61538,7 +61538,7 @@ var init_processTree = __esm({
 // src/runtime/windowsJobRunner.ts
 import { spawn as spawn4 } from "node:child_process";
 import { createHash as createHash3, randomBytes as randomBytes6 } from "node:crypto";
-import { readFileSync as readFileSync4 } from "node:fs";
+import { lstatSync as lstatSync2, readFileSync as readFileSync4 } from "node:fs";
 import { createConnection } from "node:net";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
 import path24 from "node:path";
@@ -61559,6 +61559,18 @@ function verifyPackagedWindowsJobRunner(manifestBytes, packageBytes, runnerBytes
   const runnerHash = createHash3("sha256").update(runnerBytes).digest("hex");
   if (runnerHash !== manifest.sha256) throw new Error("Packaged Windows Job Object runner binary SHA256 mismatch");
 }
+function selectPackagedRunnerAssetDirectory(packageDirectory, moduleDirectory, layout) {
+  const sourceAssets = path24.join(packageDirectory, "native");
+  if (layout === "source") return sourceAssets;
+  const outputAssets = path24.join(moduleDirectory, "native");
+  try {
+    lstatSync2(path24.join(outputAssets, "windows-job-runner"));
+    return outputAssets;
+  } catch (error62) {
+    if (error62.code !== "ENOENT") throw error62;
+    return sourceAssets;
+  }
+}
 function resolvePackagedWindowsJobRunner() {
   if (process.platform !== "win32" || process.arch !== "x64") {
     throw new Error(`Windows Job Object runner is unavailable for ${process.platform}/${process.arch}`);
@@ -61568,7 +61580,11 @@ function resolvePackagedWindowsJobRunner() {
   const outputModule = path24.basename(moduleDirectory) === "dist";
   if (!sourceModule && !outputModule) throw new Error("Windows Job Object runner must be resolved from the Toolkit package module");
   const packageDirectory = sourceModule ? path24.resolve(moduleDirectory, "..", "..") : path24.dirname(moduleDirectory);
-  const assetDirectory = sourceModule ? path24.join(packageDirectory, "native") : path24.join(moduleDirectory, "native");
+  const assetDirectory = selectPackagedRunnerAssetDirectory(
+    packageDirectory,
+    moduleDirectory,
+    sourceModule ? "source" : "output"
+  );
   const manifestPath = path24.join(assetDirectory, "windows-job-runner", "win32-x64", "runner-manifest.json");
   const runnerPath = path24.join(assetDirectory, "windows-job-runner", "win32-x64", "tt-job-runner.exe");
   try {

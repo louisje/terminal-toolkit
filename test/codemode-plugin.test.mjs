@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, cpSync, rmSync, symlinkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, cpSync, rmSync, symlinkSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
@@ -14,14 +14,20 @@ import { discoverRuntimes } from '../src/runtime/registry.ts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
-function makePluginFixture() {
+function makePluginFixture(layout = 'output') {
   const dir = mkdtempSync(join(tmpdir(), 'tmcp-plugin-test-'));
   try {
     mkdirSync(join(dir, 'dist', 'node_modules'), { recursive: true });
     for (const file of ['index.js', 'codemode-worker.js', 'quickjs.wasm']) {
       cpSync(join(root, 'dist', file), join(dir, 'dist', file));
     }
-    cpSync(join(root, 'dist', 'native'), join(dir, 'dist', 'native'), { recursive: true });
+    if (layout === 'source') {
+      // Match a GitHub source install that did not execute npm prepare.
+      cpSync(join(root, 'native', 'windows-job-runner'), join(dir, 'native', 'windows-job-runner'), { recursive: true });
+      cpSync(join(root, 'dist', 'diagnose.js'), join(dir, 'dist', 'diagnose.js'));
+    } else {
+      cpSync(join(root, 'dist', 'native'), join(dir, 'dist', 'native'), { recursive: true });
+    }
     cpSync(join(root, 'bootstrap.cjs'), join(dir, 'bootstrap.cjs'));
     cpSync(join(root, 'skills'), join(dir, 'skills'), { recursive: true });
     const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -36,13 +42,13 @@ function makePluginFixture() {
   }
 }
 
-async function withIsolatedPluginClient(run) {
-  const dir = makePluginFixture();
+async function withIsolatedPluginClient(run, { layout = 'output', production = false } = {}) {
+  const dir = makePluginFixture(layout);
   const socketPath = socketPathForTest(join(dir, 'plugin-owner.sock'));
-  const runnerPath = process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER;
+  const runnerPath = production ? undefined : process.env.TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER;
   const env = {
     ...stdioFixtureEnv(dir),
-    NODE_ENV: 'test',
+    NODE_ENV: production ? 'production' : 'test',
     TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS: '1',
     ...(runnerPath ? { TERMINAL_TOOLKIT_TEST_WINDOWS_JOB_RUNNER: runnerPath } : {}),
   };
@@ -141,4 +147,28 @@ test('Claude plugin codemode bridges tools.execute through an isolated owner', {
     assert.equal(result.content[0].text, 'plugin-ok');
     if (process.platform === 'win32') assert.match(getStderr(), /windows-go-job-object/, 'expected package-bound Go runner backend');
   });
+});
+test('Git source bootstrap uses the verified root runner and rejects a partial generated layout', { timeout: 60000, skip: process.platform !== 'win32' }, async () => {
+  await withIsolatedPluginClient(async ({ client, dir, getStderr }) => {
+    const outputRoot = join(dir, 'dist', 'native', 'windows-job-runner');
+    assert.equal(existsSync(outputRoot), false);
+    const good = await client.callTool({
+      name: 'codemode',
+      arguments: { code: 'text(await tools.execute({code:"printf pp0-git-source-ok"}))' },
+    });
+    assert.equal(good.isError, false, JSON.stringify({ result: good, stderr: getStderr() }));
+    assert.equal(good.content[0].text, 'pp0-git-source-ok');
+    // Introduce a partial generated layout while leaving the verified source
+    // pair untouched. A subsequent execute must fail without starting payload.
+    const partial = join(outputRoot, 'win32-x64');
+    mkdirSync(partial, { recursive: true });
+    cpSync(join(dir, 'native', 'windows-job-runner', 'win32-x64', 'runner-manifest.json'), join(partial, 'runner-manifest.json'));
+    const bad = await client.callTool({
+      name: 'codemode',
+      arguments: { code: 'text(await tools.execute({code:"printf unexpected > pp0-marker"}))' },
+    });
+    assert.equal(bad.isError, true, JSON.stringify({ result: bad, stderr: getStderr() }));
+    assert.match(JSON.stringify(bad), /Packaged Windows Job Object runner files are missing or unreadable/);
+    assert.equal(existsSync(join(dir, 'pp0-marker')), false);
+  }, { layout: 'source', production: true });
 });
