@@ -6,13 +6,15 @@
 
 ### Personal Production (Louis approved 2026-12-26 19:20)
 - [x] PP-0 Windows Git direct-install runner resolution and offline diagnose, isolated native MCP regression + npm pack artifact inspection PASS.
-  - [x] Fresh GitHub bunx candidate and actual live routed MCP execute verified 2026-12-26 20:30 (2d140bc, multiplexed; interactive Socket Server). Standalone service account/lifecycle remains PP-1/PP-2.
+  - [x] Fresh GitHub bunx candidate and actual live routed MCP execute verified 2026-12-26 20:30 (2d140bc, multiplexed; interactive Socket Server). Standalone SYSTEM service lifecycle verified 2026-12-27 with 67cc531; low-privilege service identity deferred.
 - [ ] PP-1 security/dependency review and parent-child credentials isolation; least-privilege service identity.
 - [ ] PP-2 representative real MCP lifecycle, long/short request, cancellation, reconnect and context isolation.
-  - [x] Isolated Windows runner diagnostics and strict status enum; correct MSYS2 baseline/candidate cancellation fixture PASS. Actual intermittent status error root cause unknown; opt-in diagnostic/live confirmation pending.
+  - [x] Isolated Windows runner diagnostics and strict status enum; correct MSYS2 baseline/candidate cancellation fixture PASS. Actual intermittent status/ready-deadline error root cause unknown; diagnostic bundle deployed, no recurrence in limited ordinary calls; opt-in diagnostic attribution and sustained reliability remain pending.
+  - [x] Representative Windows standalone service stop/start/reconnect, harmless execute, and actual cross-dialogue overlap (3.1415ms short dispatcher response during 18.041s long request).
 - [ ] PP-3 pinned source/lock/artifact, isolated install and rollback; practical diagnostics. Personal Production acceptance is closure. Public Release/signing/unused Hosted Control Plane and deferred platforms/CI are optional follow-on, not PASS; no independent release mandatory.
   - [x] Manual isolated Windows package staging old/new/old, actual packaged headless MCP execution and clean exit; distinct bundle SHA, rollback preserves old bundle.
-  - [ ] Fresh exact-pin independent dependency installation/upgrade and service-owner validation, or explicitly accept manual staging scope for Personal Production. No automatic installer claim.
+  - [x] Actual new GitHub bunx bundle (67cc531) verified by SHA; independent standalone SYSTEM service normal MCP execution and restart/reconnect PASS.
+  - [ ] Fresh exact-pin independent dependency installation, actual service rollback, low-privilege account/credential provisioning, full context/cancellation/deadline and sustained reliability remain deferred/follow-ons. No automatic installer claim.
 
 ### S — Release signing and trust
 - [x] S0 盤點完成；依 Louis 最新要求採 GitHub OIDC keyless＋人工核准，不額外管理私鑰：[Release signing and trust policy](docs/release-signing-trust-design.md)。
