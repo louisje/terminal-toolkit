@@ -111,3 +111,5 @@ Terminal Toolkit Server (Node.js)
 ## License
 
 MIT
+
+- [Modern MCP migration design](./modern-mcp-design.md) — planned dual-era protocol support

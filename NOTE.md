@@ -4,6 +4,8 @@
 
 ## In Progress
 
+- 2026-12-28：Modern MCP MM0–MM7 設計完成，待批准實作；規格已確認 stateless，SDK 遷移與 forwarding mode 診斷契約尚待 MM0/MM3 驗證。詳見 docs/modern-mcp-design.md。
+
 - 2026-12-28：Connection-scoped forwarding mode 已完成。initialize 儲存模式，Socket Proxy 以連線控制訊息同步及重連恢復，舊版 request metadata 保留 fallback。Build、Lint（29 warnings）、完整回歸 276 項（273 通過、3 略過、0 失敗）與連線隔離／重連測試通過。跨專案 E2E 4/4 通過。未提交、推送或重啟服務。
 
 - 2026-12-28：MCP initialize 移除 Runtime 欄位及 Socket 初始化查詢；systemInfo().runtime 保留執行主機白名單與預設值。direct/socket 回歸通過。Build、Lint 通過（Lint 29 warnings），完整回歸 274 項，271 通過、3 略過、0 失敗。Linux 驗收使用隔離 fdfind 與 NODE_ENV=test。順手修正 Windows runner 兩處既有 prefer-const；Windows 實機尚未驗證。未提交、推送或重啟服務。

@@ -25,9 +25,17 @@
 
 ### MCP forwarding mode observability（本機實作與串接驗收通過）
 
-- [x] 由 Tunnel Client 在既有 request metadata／deadline propagation 傳遞層，填入當前 STDIO router 實際生效的 `serialized` / `multiplexed` 模式（以命名空間隔離，非未生效的 YAML 值、不用環境變數）。Terminal Toolkit `systemInfo()` 從當前請求／連線 context 回報該模式；缺少上游 hint、非 STDIO 或未知值時回報 `unknown`，不得推測。`modeSource` 明確標示 request-metadata 或 unavailable；診斷 hint 不構成授權、認證或防偽保證。多路連線及共用 Server 不得互相污染；避免覆寫或延長既有 deadline，不記錄憑證或原始請求內容。
+- [x] 由 Tunnel Client 在 Legacy 實體 initialize 傳遞當前 STDIO router 實際生效的 `serialized` / `multiplexed` 模式（以命名空間隔離，非未生效的 YAML 值、不用環境變數）。Terminal Toolkit `systemInfo()` 從當前請求／連線 context 回報該模式；缺少上游 hint、非 STDIO 或未知值時回報 `unknown`，不得推測。`modeSource` 明確標示 initialize-metadata、request-metadata（舊版 fallback）或 unavailable；診斷 hint 不構成授權、認證或防偽保證。多路連線及共用 Server 不得互相污染；避免覆寫或延長既有 deadline，不記錄憑證或原始請求內容。
 - [x] Windows 本機驗收：Tunnel 真實 STDIO 選擇 default/serialized/multiplexed；Toolkit standard/CodeMode（direct/shared proxy）並行隔離、缺少／未知值及 deadline 單元；兩案實際串接 end-to-end 4/4 PASS（兩種模式 × standard/codemode）。
 - [ ] 其餘驗收：真實部署後的長短請求／重連、跨平台及完整 Windows 回歸；不重啟現行服務，未通過項維持 DEFERRED。
+
+### MM — Modern MCP 2026-07-28（設計階段，尚未啟動實作）
+
+- [ ] MM0 SDK／規格固定與雙協定可行性；MM1 共用 adapter 與 Legacy parity。
+- [ ] MM2 Stateless discovery／tools；MM3 Socket／CodeMode／Identity／Forwarding mode 隔離。
+- [ ] MM4 Cache／Guidance／通知契約；MM5 Tunnel 跨專案 E2E。
+- [ ] MM6 完整回歸及平台／真實 Client 驗收；MM7 Opt-in Preview／Rollback／Release。
+- 詳見 [Modern MCP migration design](docs/modern-mcp-design.md)。不因 discovery 成功即宣稱完整支援；不移除 Legacy fallback。
 
 ### W Windows AMD64 / MSYS2 原生驗收（已啟動）
 
@@ -146,7 +154,7 @@
 - [ ] 比較 `tools/list` 工具 `description` 的指示效果：手動 Refresh Plugin 後於新舊對話測試固定識別字串，與 initialize.instructions 結果對照。
 - [ ] 後續評估在 `codemode()` 回傳探索提示／版本或狀態摘要，並以實際工具呼叫統計驗證 Agent 是否使用；避免每次輸出大量固定指示。
 - [ ] 研究 `tools/list` 動態揭露的可行性：ChatGPT 可能只在 Plugin 更新時快取工具定義，執行階段即使重複 `initialize` 也未必重新取得工具清單；驗證 `notifications/tools/list_changed` 的支援情況後，再決定是否採用動態清單或固定入口搭配 Codemode `searchTools()` 等執行期探索機制。
-- 區分協定規範與觀察：MCP 初始化是一般操作前的必要流程；ChatGPT 的快取、Session 生命週期與 instructions 使用方式尚待實測，不應視為已確認的實作保證。
+- 區分協定規範與觀察：Legacy MCP 初始化是一般操作前的必要流程；Modern MCP 2026-07-28 不依賴初始化；ChatGPT 的快取、Session 生命週期與 instructions 使用方式尚待實測，不應視為已確認的實作保證。
 
 已完成的實驗結論見 [MCP 實驗紀錄](docs/mcp-experiments.md)。
 
