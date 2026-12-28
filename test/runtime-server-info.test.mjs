@@ -21,17 +21,20 @@ for (const proxy of [false, true]) {
       const response = await initialize(state);
       assert.ok(response.result,JSON.stringify(response));
       const info = response.result.serverInfo;
-      assert.ok(Array.isArray(info.runtimes),JSON.stringify(info));
-      assert.ok(info.runtimes.includes(info.defaultRuntime));
-      assert.deepEqual(JSON.parse(info.description.replace("Runtime allowlist: ","")),{runtimes:info.runtimes,defaultRuntime:info.defaultRuntime});
-      if (manager) assert.deepEqual({runtimes:info.runtimes,defaultRuntime:info.defaultRuntime},initializeRuntimeRegistry(manager).info);
+      assert.deepEqual(Object.keys(info).sort(),["name","version"]);
+      assert.equal(info.name,"terminal-toolkit");
+      assert.equal(typeof info.version,"string");
       callTool(state,2,"systemInfo");
       const system = JSON.parse((await waitFor(()=>findResponse(state,2))).result.content[0].text);
-      assert.deepEqual(system.runtime.runtimes,info.runtimes);
-      assert.equal(system.runtime.defaultRuntime,info.defaultRuntime);
-      callTool(state,3,"execute",{code:"printf runtime-info-ok",runtime:info.defaultRuntime});
+      assert.ok(Array.isArray(system.runtime.runtimes));
+      assert.ok(system.runtime.runtimes.includes(system.runtime.defaultRuntime));
+      if (manager) assert.deepEqual(
+        {runtimes:system.runtime.runtimes,defaultRuntime:system.runtime.defaultRuntime},
+        initializeRuntimeRegistry(manager).info
+      );
+      callTool(state,3,"execute",{code:"echo runtime-info-ok",runtime:system.runtime.defaultRuntime});
       const executed = await waitFor(()=>findResponse(state,3));
-      assert.equal(executed.result.content[0].text,"runtime-info-ok");
+      assert.equal(executed.result.content[0].text.trim(),"runtime-info-ok");
       callTool(state,4,"execute",{code:"echo rejected",runtime:"bash"});
       const rejected = await waitFor(()=>findResponse(state,4));
       assert.equal(rejected.result.isError,true);

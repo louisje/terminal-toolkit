@@ -413,7 +413,7 @@ async function handleToolRequest(
   // the host process, so never expose them through a sandboxed proxy.
   if (manager.getSandboxController?.()?.isActive() &&
       !new Set(["type", "sendKey", "getContent", "getBufferInfo", "resize", "listSessions",
-        "clientConnected", "serverInfo", "sleep"]).has(method)) {
+        "clientConnected", "sleep"]).has(method)) {
     return { id, error: { message: "Tool unavailable through sandboxed socket" } };
   }
   const stats = getStats();
@@ -531,10 +531,6 @@ async function handleToolRequest(
       case "notify":
         stats.recordToolCall("notify");
         result = await handleNotify(manager, params);
-        break;
-
-      case "serverInfo":
-        result = initializeRuntimeRegistry(manager, manager.getExplicitShell?.()).info;
         break;
 
       case "systemInfo":

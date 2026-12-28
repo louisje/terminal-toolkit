@@ -1,6 +1,5 @@
 import { NdjsonReader, FrameBudget, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_PENDING_BYTES } from "./transport/ndjson.js";
 import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js";
-import { runtimeDescription, type RuntimeInfo } from "./runtime/registry.js";
 import { installTimeoutWarning, timeoutWarningScope } from "./runtime/timeoutWarning.js";
 import * as net from "net";
 import { trySocketClaim } from "./utils/socketClaim.js";
@@ -267,18 +266,6 @@ export async function startMcpClientMode(
 
   const withWarning = installTimeoutWarning(server);
   if (options.experimentInitialize) enableInitializeExperiment(server);
-  const sdk = server as unknown as { _oninitialize: (input: unknown) => Promise<Record<string, unknown>> };
-  // Query the execution host at initialization, never the proxy process PATH.
-  const originalInitialize = sdk._oninitialize.bind(server);
-  sdk._oninitialize = async request => {
-    const result = await originalInitialize(request);
-    try {
-      const info = await sendRequest("serverInfo", undefined, AbortSignal.timeout(1000)) as RuntimeInfo;
-      return { ...result, serverInfo: { ...(result.serverInfo as object), ...info, description: runtimeDescription(info) } };
-    } catch {
-      return result;
-    }
-  };
 
   if (options.experimentToolsListChanged) enableToolsListChangedExperiment(server);
   if (options.experimentMcpEvents) enableMcpEventsExperiment(server);
