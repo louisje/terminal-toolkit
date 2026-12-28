@@ -3,6 +3,7 @@ import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js
 import { installTimeoutWarning, timeoutWarningScope } from "./runtime/timeoutWarning.js";
 import * as net from "net";
 import { trySocketClaim } from "./utils/socketClaim.js";
+import { installConnectionContext } from "./connectionContext.js";
 import { createRequestContext, requestContextStorage, type RequestContext } from "./requestContext.js";
 import * as fs from "fs";
 import { TerminalManager } from "./terminal/index.js";
@@ -123,8 +124,10 @@ export async function startMcpClientMode(
     return runtimeShutdown;
   } });
 
+  let proxyMode: import("./requestContext.js").StdioForwardingMode | undefined;
   function attachSocket(next: net.Socket): void {
     socket = next;
+    if (proxyMode) void sendRequest("connectionMode", { mode: proxyMode }).catch(() => {});
     const reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
     next.on("data", (data: Buffer) => {
       try {
@@ -264,6 +267,10 @@ export async function startMcpClientMode(
     }
   );
 
+  installConnectionContext(server, mode => {
+    proxyMode = mode;
+    if (socket && !socket.destroyed) void sendRequest("connectionMode", { mode: mode ?? null }).catch(() => {});
+  });
   const withWarning = installTimeoutWarning(server);
   if (options.experimentInitialize) enableInitializeExperiment(server);
 
@@ -355,6 +362,7 @@ export async function startMcpClientMode(
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
     const context = createRequestContext(request.params._meta);
+    if (proxyMode) { delete context.stdioForwardingMode; delete context.modeSource; }
 
     return withWarning(extra.requestId, name, () => requestContextStorage.run(context, async () => {
     try {

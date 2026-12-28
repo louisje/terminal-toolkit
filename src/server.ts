@@ -1,3 +1,4 @@
+import { installConnectionContext } from "./connectionContext.js";
 import { initializeRuntimeRegistry } from "./runtime/registry.js";
 import { exec } from "child_process";
 import { enableInitializeExperiment } from "./initializeExperiment.js";
@@ -48,6 +49,7 @@ export function createServerWithManager(manager: TerminalManager, piExtraOperato
     }
   );
 
+  installConnectionContext(server);
   registerTools(server, manager, piExtraOperators, codemode, skills);
   registerPrompts(server);
   registerSkills(server);

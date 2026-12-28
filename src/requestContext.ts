@@ -11,6 +11,7 @@ export interface RequestContext {
   localDeadlineAt?: number;
   // Observational upstream hint, never an authorization input.
   stdioForwardingMode?: StdioForwardingMode;
+  modeSource?: "initialize-metadata" | "request-metadata";
   responseDeadline?: { timeoutMs: number; deadlineAt: number; receivedAt: number; upstreamDeadline?: string };
 }
 

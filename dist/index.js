@@ -40535,7 +40535,7 @@ function getSystemInfo(manager) {
   return {
     mcp: {
       stdioForwardingMode,
-      modeSource: stdioForwardingMode === "unknown" ? "unavailable" : "request-metadata"
+      modeSource: stdioForwardingMode === "unknown" ? "unavailable" : requestContextStorage.getStore()?.modeSource ?? "request-metadata"
     },
     system: {
       platform: platform2,
@@ -56096,6 +56096,29 @@ function updateNotifier(options2) {
   return updateNotifier2;
 }
 
+// src/connectionContext.ts
+function parseForwardingMode(meta) {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return void 0;
+  const value = meta["terminal-toolkit/stdioForwardingMode"];
+  return value === "serialized" || value === "multiplexed" ? value : void 0;
+}
+var modes = /* @__PURE__ */ new WeakMap();
+function connectionMode(server) {
+  return modes.get(server);
+}
+function installConnectionContext(server, changed) {
+  const sdk = server;
+  const initialize2 = sdk._oninitialize.bind(server);
+  sdk._oninitialize = async (input) => {
+    const result5 = await initialize2(input);
+    const mode = parseForwardingMode(input?.params?._meta);
+    if (mode) modes.set(server, mode);
+    else modes.delete(server);
+    changed?.(mode);
+    return result5;
+  };
+}
+
 // src/server.ts
 init_registry();
 import { exec as exec2 } from "child_process";
@@ -60839,7 +60862,7 @@ function registerTools(server, manager, piExtraOperators = true, codemode = fals
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args2 } = request.params;
-    return withWarning(extra.requestId, name, () => requestContextStorage.run(createRequestContext(request.params._meta), async () => {
+    return withWarning(extra.requestId, name, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" } : {} }, async () => {
       try {
         if (codemode) {
           if (name !== "codemode") throw new Error(`Unknown tool: ${name}`);
@@ -61165,6 +61188,7 @@ function createServerWithManager(manager, piExtraOperators = true, codemode = fa
       }
     }
   );
+  installConnectionContext(server);
   registerTools(server, manager, piExtraOperators, codemode, skills2);
   registerPrompts(server);
   registerSkills(server);
@@ -61526,6 +61550,7 @@ function createToolProxyServer(socketPath, manager, onClientConnected, piExtraOp
       unsubscribeExit = void 0;
     };
     let clientPiExtraOperators = piExtraOperators;
+    let connectionMode2;
     socket.on("data", (data) => {
       let lines;
       try {
@@ -61545,6 +61570,12 @@ function createToolProxyServer(socketPath, manager, onClientConnected, piExtraOp
             const request = JSON.parse(line);
             if (!request || !Number.isSafeInteger(request.id) || typeof request.method !== "string")
               throw new Error("Invalid socket request");
+            if (request.method === "connectionMode") {
+              const mode = request.params?.mode;
+              connectionMode2 = mode === "serialized" || mode === "multiplexed" ? mode : void 0;
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({ id: request.id, result: {} }) + "\n");
+              continue;
+            }
             if (request.method === "hello") {
               const negotiation = negotiateSocketProtocol(request.params?.protocolVersion);
               if (!socket.destroyed) writeFrame(socket, JSON.stringify({
@@ -61667,7 +61698,7 @@ function createToolProxyServer(socketPath, manager, onClientConnected, piExtraOp
             if (supportsTimeoutWarning(request.method)) warnings.set(request.id, warning);
             void (async () => {
               try {
-                const response = await timeoutWarningScope.run(warning.signal, () => requestContextStorage.run(request.requestContext ?? {}, () => {
+                const response = await timeoutWarningScope.run(warning.signal, () => requestContextStorage.run({ ...request.requestContext, ...connectionMode2 ? { stdioForwardingMode: connectionMode2, modeSource: "initialize-metadata" } : {} }, () => {
                   const execute = (signal) => handleToolRequest(manager, request, onClientConnected, clientPiExtraOperators, (enabled) => {
                     clientPiExtraOperators = clientPiExtraOperators || enabled;
                   }, signal);
@@ -61926,8 +61957,11 @@ async function startMcpClientMode(socketPath, options2 = {}) {
     releaseOwned();
     return runtimeShutdown;
   } });
+  let proxyMode;
   function attachSocket(next2) {
     socket = next2;
+    if (proxyMode) void sendRequest("connectionMode", { mode: proxyMode }).catch(() => {
+    });
     const reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
     next2.on("data", (data) => {
       try {
@@ -62080,6 +62114,11 @@ async function startMcpClientMode(socketPath, options2 = {}) {
       }
     }
   );
+  installConnectionContext(server, (mode) => {
+    proxyMode = mode;
+    if (socket && !socket.destroyed) void sendRequest("connectionMode", { mode: mode ?? null }).catch(() => {
+    });
+  });
   const withWarning = installTimeoutWarning(server);
   if (options2.experimentInitialize) enableInitializeExperiment(server);
   if (options2.experimentToolsListChanged) enableToolsListChangedExperiment(server);
@@ -62172,6 +62211,10 @@ async function startMcpClientMode(socketPath, options2 = {}) {
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args2 } = request.params;
     const context = createRequestContext(request.params._meta);
+    if (proxyMode) {
+      delete context.stdioForwardingMode;
+      delete context.modeSource;
+    }
     return withWarning(extra.requestId, name, () => requestContextStorage.run(context, async () => {
       try {
         const result5 = options2.codemode ? name === "codemode" ? await trackCall("codemode", () => runCodemodeWithDispatch(
