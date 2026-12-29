@@ -59,6 +59,8 @@ test('runner asset layout selects Git source only when generated runner director
 
 async function withVerifiedTestRunner(run) {
   const root = await mkdtemp(join(tmpdir(), 'tt-win-job-test-runner-'));
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'test';
   try {
     const packaged = resolvePackagedWindowsJobRunner();
     const sourceBytes = await readFile(packaged);
@@ -69,6 +71,8 @@ async function withVerifiedTestRunner(run) {
     assert.equal(createHash('sha256').update(isolatedBytes).digest('hex'), expectedRunnerSha256);
     await run(runnerPath, root);
   } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
     await rm(root, { recursive: true, force: true });
   }
 }

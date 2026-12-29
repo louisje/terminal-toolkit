@@ -237,8 +237,6 @@ export function spawnWindowsJobRunner(runnerPath: string, options: WindowsJobOpt
   let terminalFrame: WindowsJobTerminal | undefined;
   let failed = false;
   let buffer: Buffer = Buffer.alloc(0);
-  let failProtocol: ((error: Error) => void) | undefined;
-  let readyTimer: ReturnType<typeof setTimeout> | undefined;
   let cancellationTimer: ReturnType<typeof setTimeout> | undefined;
   let readyResolve!: () => void;
   let readyReject!: (error: Error) => void;
@@ -268,7 +266,7 @@ export function spawnWindowsJobRunner(runnerPath: string, options: WindowsJobOpt
     if (child.exitCode !== null || child.signalCode !== null) return;
     child.kill();
   };
-  failProtocol = error => {
+  const failProtocol = (error: Error) => {
     if (failed) return;
     failed = true;
     connectController.abort();
@@ -285,7 +283,7 @@ export function spawnWindowsJobRunner(runnerPath: string, options: WindowsJobOpt
     if (!terminalSeen) failProtocol?.(new Error(`Windows job runner exited without verified terminal status (code=${code}, signal=${signal ?? "none"})`));
   });
 
-  readyTimer = setTimeout(() => failProtocol?.(new Error("Windows job runner ready deadline exceeded")), startupLimitMs);
+  const readyTimer = setTimeout(() => failProtocol(new Error("Windows job runner ready deadline exceeded")), startupLimitMs);
   const readySetup = (async () => {
     const deadline = Date.now() + startupLimitMs;
     try {
