@@ -46,14 +46,14 @@ test("Windows PowerShell preference, CMD fallback, and exact executable strategi
   const files = ["C:/one/bash.exe","C:/two/bash.exe","C:/one/python.exe","C:/one/powershell.exe","C:/two/pwsh.exe","C:/two/cmd.exe"].map(w);
   const env = {Path:"C:/one;C:/two"};
   const registry = discoverRuntimes(env,"win32",undefined,fixture(files));
-  assert.deepEqual(registry.info.runtimes,["C:/one/bash.exe","C:/one/python.exe","C:/two/pwsh.exe","C:/two/cmd.exe"].map(w));
+  assert.deepEqual(registry.info.runtimes,["C:/one/bash.exe","C:/one/python.exe","C:/two/pwsh.exe","C:/one/powershell.exe","C:/two/cmd.exe"].map(w));
   assert.equal(registry.info.defaultRuntime,w("C:/two/pwsh.exe"));
   assert.deepEqual(registry.launch("Write-Output 1"), {command:w("C:/two/pwsh.exe"),args:["-NoProfile","-NonInteractive","-Command","Write-Output 1"]});
   assert.equal(discoverRuntimes(env,"win32",undefined,fixture(files.filter(f=>!f.endsWith("pwsh.exe")))).info.defaultRuntime,w("C:/one/powershell.exe"));
   assert.equal(discoverRuntimes(env,"win32",undefined,fixture(files.filter(f=>!/powershell|pwsh/.test(f)))).info.defaultRuntime,w("C:/two/cmd.exe"));
   const explicit = discoverRuntimes(env,"win32",w("C:/one/powershell.exe"),fixture(files));
   assert.equal(explicit.info.defaultRuntime,w("C:/one/powershell.exe"));
-  assert.ok(!explicit.info.runtimes.includes(w("C:/two/pwsh.exe")));
+  assert.ok(explicit.info.runtimes.includes(w("C:/two/pwsh.exe")));
 });
 
 test("MSYS2 native and POSIX PATH variants discover the same runtimes", () => {
@@ -89,4 +89,24 @@ test("Node.js discovery respects PATH, platform and exact allowlist", () => {
     assert.throws(() => registry.launch("1", other), /allowlist/);
     assert.throws(() => registry.launch("1", "node"), /allowlist/);
   }
+});
+
+test("only verified per-user pwsh alias is admitted; standard paths fall back", () => {
+  const w = path.win32.normalize;
+  const local = "C:/Users/a/AppData/Local";
+  const dir = local + "/Microsoft/WindowsApps";
+  const alias = w(dir + "/pwsh.exe");
+  const native = w("C:/Program Files/PowerShell/7/pwsh.exe");
+  const legacy = w("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe");
+  const env = {PATH:dir, LOCALAPPDATA:local, ProgramFiles:"C:/Program Files", SystemRoot:"C:/Windows"};
+  const host = fixture([native, legacy, alias, w(dir + "/python.exe")]);
+  const valid = discoverRuntimes(env,"win32",undefined,{...host,verifyPowerShellAlias: file => file === alias});
+  assert.deepEqual(valid.info.runtimes,[alias,legacy]);
+  assert.equal(valid.info.defaultRuntime,alias);
+  assert.throws(() => valid.launch("1","pwsh.exe"),/allowlist/);
+  const invalid = discoverRuntimes(env,"win32",undefined,{...host,verifyPowerShellAlias: () => false});
+  assert.deepEqual(invalid.info.runtimes,[native,legacy]);
+  assert.equal(invalid.info.defaultRuntime,native);
+  const foreign = discoverRuntimes({...env,LOCALAPPDATA:"C:/Other"},"win32",undefined,{...host,verifyPowerShellAlias: () => true});
+  assert.deepEqual(foreign.info.runtimes,[native,legacy]);
 });

@@ -23,6 +23,7 @@ export function splitRuntimePath(raw: string, windows: boolean, msys: boolean): 
 
 type DiscoveryHost = {
   executable: (file: string, windows: boolean) => boolean;
+  verifyPowerShellAlias?: (file: string) => boolean;
   convertMsysPath: (file: string) => string | undefined;
 };
 const nativeHost: DiscoveryHost = {
@@ -32,6 +33,12 @@ const nativeHost: DiscoveryHost = {
       accessSync(file, windows ? constants.F_OK : constants.X_OK);
       return true;
     } catch { return false; }
+  },
+  verifyPowerShellAlias(file) {
+    const result = spawnSync(file, ["-NoProfile", "-NonInteractive", "-Command",
+      "if ($PSVersionTable.PSEdition -eq 'Core') { [Console]::Write('TT_PWSH_CORE') } else { exit 1 }"],
+      { encoding: "utf8", timeout: 3000, windowsHide: true, maxBuffer: 4096 });
+    return !result.error && result.status === 0 && result.stdout === "TT_PWSH_CORE";
   },
   convertMsysPath(file) {
     const converted = spawnSync("cygpath.exe", ["-w", file], { encoding: "utf8", timeout: 1000, windowsHide: true });
@@ -56,8 +63,12 @@ export function discoverRuntimes(env = process.env, platform = process.platform,
     if (!pathApi.isAbsolute(absolute)) return;
     // A drive-relative root such as \bin is not a fully qualified Windows path.
     if (windows && !/^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(absolute)) return;
-    if (windows && /[\\/]Microsoft[\\/]WindowsApps[\\/]/i.test(absolute)) return;
     const normalized = pathApi.normalize(absolute);
+    if (windows && normalized.toLowerCase().includes(pathApi.sep + "microsoft" + pathApi.sep + "windowsapps" + pathApi.sep)) {
+      const alias = env.LOCALAPPDATA && pathApi.join(env.LOCALAPPDATA, "Microsoft", "WindowsApps", "pwsh.exe");
+      if (!alias || normalized.toLowerCase() !== alias.toLowerCase()) return;
+      return host.verifyPowerShellAlias?.(normalized) ? normalized : undefined;
+    }
     if (!host.executable(normalized, windows)) return;
     return normalized;
   }
@@ -89,7 +100,11 @@ export function discoverRuntimes(env = process.env, platform = process.platform,
   const bash = add(find("bash"), "shell");
   add(find("python"), "python");
   add(find("node"), "node");
-  const powershell = windows ? (explicit && kindOf(explicit) === "powershell" ? explicit : add(find("pwsh.exe") ?? find("powershell.exe"), "powershell")) : undefined;
+  const pwsh = windows ? add(find("pwsh.exe") ??
+    (env.ProgramFiles ? resolve(pathApi.join(env.ProgramFiles, "PowerShell", "7", "pwsh.exe")) : undefined), "powershell") : undefined;
+  const legacyPowerShell = windows ? add(find("powershell.exe") ??
+    (env.SystemRoot ? resolve(pathApi.join(env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) : undefined), "powershell") : undefined;
+  const powershell = pwsh ?? legacyPowerShell;
   const cmd = windows ? add(find("cmd.exe"), "cmd") : undefined;
   const defaultRuntime = configured ? explicit : windows && !msys ? powershell ?? cmd ?? bash : bash ?? powershell ?? cmd;
   return {
