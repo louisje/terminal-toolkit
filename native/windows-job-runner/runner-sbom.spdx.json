@@ -8,7 +8,7 @@
     "creators": [
       "Tool: terminal-toolkit W2 packaging"
     ],
-    "created": "2026-12-25T20:23:37Z"
+    "created": "2026-12-29T19:29:00Z"
   },
   "packages": [
     {
@@ -20,7 +20,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b"
+          "checksumValue": "7088299708525834f60697952285aaf58122756b6a522eb63efb8860454bda82"
         }
       ],
       "licenseConcluded": "MIT",
@@ -76,7 +76,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "0438522bad3a8c5f9139b68a00c932e960f5e4dc470c7e7e565743fe86135793"
+          "checksumValue": "84d5dc305f513fd878e30e951bc317629999cc30f3ab6f4d146bd5eb58903065"
         }
       ],
       "licenseConcluded": "MIT"
@@ -87,7 +87,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "eed42513b12aafdeb7c6179a2387876c646a6d34713ea0773d9a4b1534468fab"
+          "checksumValue": "4d13c54e33fe000cf878efe71daaee747dbd4f8d1083c477c3875719b35fc053"
         }
       ],
       "licenseConcluded": "MIT"
@@ -120,7 +120,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b"
+          "checksumValue": "7088299708525834f60697952285aaf58122756b6a522eb63efb8860454bda82"
         }
       ],
       "licenseConcluded": "MIT"

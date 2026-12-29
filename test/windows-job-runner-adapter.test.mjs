@@ -10,7 +10,7 @@ import { ExecutionManager } from '../src/runtime/manager.ts';
 import { discoverRuntimes } from '../src/runtime/registry.ts';
 import { decodeWindowsJobStatusChunk, isWindowsJobTerminalStatus, resolvePackagedWindowsJobRunner, selectPackagedRunnerAssetDirectory, verifyPackagedWindowsJobRunner } from '../src/runtime/windowsJobRunner.ts';
 
-const expectedRunnerSha256 = '3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b';
+const expectedRunnerSha256 = '7088299708525834f60697952285aaf58122756b6a522eb63efb8860454bda82';
 
 test('runner asset layout selects Git source only when generated runner directory is wholly absent', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tt-runner-layout-'));

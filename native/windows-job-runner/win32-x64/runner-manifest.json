@@ -6,7 +6,7 @@
   "runnerVersion": "1.0.0",
   "protocolVersion": 1,
   "file": "tt-job-runner.exe",
-  "sha256": "3fb6faf44d523266203da2aee9cfa475a31f739983437dfe576f02348f9a878b",
+  "sha256": "7088299708525834f60697952285aaf58122756b6a522eb63efb8860454bda82",
   "goVersion": "go1.27.4",
   "build": {
     "module": "terminal-toolkit/native/windows-job-runner",
@@ -28,8 +28,8 @@
     "dependency": "golang.org/x/sys@v0.49.0"
   },
   "sourceFiles": {
-    "main_windows.go": "0438522bad3a8c5f9139b68a00c932e960f5e4dc470c7e7e565743fe86135793",
-    "main_windows_test.go": "eed42513b12aafdeb7c6179a2387876c646a6d34713ea0773d9a4b1534468fab",
+    "main_windows.go": "84d5dc305f513fd878e30e951bc317629999cc30f3ab6f4d146bd5eb58903065",
+    "main_windows_test.go": "4d13c54e33fe000cf878efe71daaee747dbd4f8d1083c477c3875719b35fc053",
     "go.mod": "51623d556cad26185726358f43e6025404c8ffeb2d7fcc86f28afc1bdfa7c353",
     "go.sum": "cde7b21c6627bd3cfc042453150e8eaf8b6c80aa2df25d96f48b038050945f03"
   }

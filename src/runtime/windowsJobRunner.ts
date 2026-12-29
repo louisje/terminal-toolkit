@@ -10,7 +10,7 @@ const startupLimitMs = 5_000;
 const cancellationLimitMs = 10_000;
 const maxStatusFrameBytes = 64 * 1024;
 const expectedRunnerVersion = "1.0.0";
-const expectedManifestSha256 = "438e461eb886fa88ce5cd65606f8cc256de9e4906e8ca8337ad2e59ad11b5c76";
+const expectedManifestSha256 = "51dea2ba6abb858a4e59a3bfaa83f5d7c9d7e410853fc2f7ca8ed7d3e8ed08e9";
 
 export interface WindowsJobOptions {
   command: string;

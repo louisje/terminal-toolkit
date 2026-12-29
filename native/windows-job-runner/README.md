@@ -53,3 +53,8 @@ When updating the Toolkit version, update the manifest `toolkitVersion`, the man
 W2 provides the Windows AMD64 Go backend and package-bound resolution. The backend is selected only when the packaged runner passes platform, architecture, version and digest checks. Missing or incompatible runner files fail before payload execution; there is no unmanaged fallback. The source-level adapter tests cover package resolution, tampering, malformed status frames, argv/stdin, shell semantics, exit codes, cancellation and missing-runner behavior.
 
 The complete Windows AMD64 regression passed (278 tests, 268 passed, 10 existing skips, zero failures). The exact reviewed prebuilt source input is included with its manifest and SBOM; the package remains an unsigned, unreleased candidate. Windows ARM64, macOS, formal remote CI, signing, hosted control-plane acceptance and the optional Node-API backend remain deferred.
+
+
+## 2026-12-30 packaging repair
+
+Runner packaging repaired using pinned Go 1.27.4, offline flags unchanged; two byte-identical builds SHA256 7088299708525834f60697952285aaf58122756b6a522eb63efb8860454bda82, PE AMD64, 3088384 bytes. Manifest SHA256 51dea2ba6abb858a4e59a3bfaa83f5d7c9d7e410853fc2f7ca8ed7d3e8ed08e9. Native 25 top-level PASS, adapter 8 PASS, full npm build PASS, affected direct/proxy wire 2 PASS with shell exit marker 0 (090d1bae-9bee-4e10-a44e-d866c248c867). Outer installed legacy runner still reports running; no service replacement or termination.
