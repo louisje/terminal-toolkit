@@ -24,6 +24,9 @@ export interface ExecutionInfo {
   stdoutSize: number;
   stderrSize: number;
   error?: string;
+  warning?: string;
+  completionVerified?: boolean;
+  runnerOutputIncomplete?: boolean;
   outputTruncated?: boolean;
   lastOutputAt?: number;
 }
@@ -83,6 +86,17 @@ export function inspectWindowsRunnerCompletion(
   const verified = protocolConsistent && normalOrCancelled && diagnostic.treeEmpty &&
     diagnostic.directSignaled && diagnostic.stdoutDrained && diagnostic.stderrDrained && !diagnostic.truncated;
   return { verified, protocolConsistent, diagnostic };
+}
+
+export function applyWindowsRunnerCompletion(info: ExecutionInfo, code: number | null, signal: NodeJS.Signals | null, terminal: WindowsJobTerminal): void {
+  const completion = inspectWindowsRunnerCompletion(code, signal, terminal);
+  info.completionVerified = completion.verified;
+  if (!completion.verified) {
+    runtimeDiagnostic("execution.windowsRunner.terminalRejected", { executionId: info.executionId, ...completion.diagnostic }, true);
+    if (!completion.protocolConsistent) throw new Error("Windows job runner terminal exit did not match protocol");
+    info.warning = "Windows job runner terminal status lacked verified process-tree and output completion";
+    if (terminal.truncated || !terminal.stdoutDrained || !terminal.stderrDrained) info.runnerOutputIncomplete = true;
+  }
 }
 
 // Internal foundation only; public routing, quotas and retention follow in later phases.
@@ -218,11 +232,7 @@ export class ExecutionManager {
           const terminal = await windowsRunner.terminal;
           runnerTerminal = terminal;
           if (terminal.status === "normal_exit" || terminal.status === "cancelled") {
-            const completion = inspectWindowsRunnerCompletion(code, exitSignal, terminal);
-            if (!completion.verified) {
-              runtimeDiagnostic("execution.windowsRunner.terminalRejected", completion.diagnostic);
-              throw new Error("Windows job runner terminal status lacked verified process-tree and output completion");
-            }
+            applyWindowsRunnerCompletion(info, code, exitSignal, terminal);
             if (terminal.status === "cancelled") {
               if (info.status !== "cancelling") throw new Error("Windows job runner reported unsolicited cancellation");
               runnerCancelled = true;
@@ -232,7 +242,7 @@ export class ExecutionManager {
           } else {
             if (!inspectWindowsRunnerCompletion(code, exitSignal, terminal).protocolConsistent) {
               runtimeDiagnostic("execution.windowsRunner.terminalRejected",
-                inspectWindowsRunnerCompletion(code, exitSignal, terminal).diagnostic);
+                { executionId: id, ...inspectWindowsRunnerCompletion(code, exitSignal, terminal).diagnostic }, true);
               throw new Error("Windows job runner failure exit did not match protocol");
             }
             info.error ??= terminal.error ?? "Windows job runner reported unverified failure";
@@ -243,7 +253,7 @@ export class ExecutionManager {
         } catch (failure) {
           if (runnerTerminal === undefined) {
             runtimeDiagnostic("execution.windowsRunner.terminalRejected",
-              inspectWindowsRunnerCompletion(code, exitSignal, undefined).diagnostic);
+              { executionId: id, ...inspectWindowsRunnerCompletion(code, exitSignal, undefined).diagnostic }, true);
           }
           info.error ??= failure instanceof Error ? failure.message : String(failure);
           output!.truncated = true;

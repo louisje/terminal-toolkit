@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, mkdir, writeFile, readdir } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reclaimStaleInstances } from "../src/runtime/retention.ts";
-import { ExecutionManager, inspectWindowsRunnerCompletion } from "../src/runtime/manager.ts";
+import { ExecutionManager, inspectWindowsRunnerCompletion, applyWindowsRunnerCompletion } from "../src/runtime/manager.ts";
 import type { WindowsJobTerminal } from "../src/runtime/windowsJobRunner.ts";
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS, runForeground } from "../src/runtime/foreground.ts";
 import { withDeadline, DEADLINE_MARGIN_MS } from "../src/runtime/deadline.ts";
@@ -299,4 +299,56 @@ test("runtime wait policy is 60 seconds and early warning does not cancel waitin
     assert.equal(JSON.parse(result.content[0].text).status,"running");
   }
   e.cancel(); await e.done;
+});
+
+test("Windows completion warning preserves foreground output, exit code and quota", async t => {
+  for (const [code, quota] of [[0, false], [7, false], [0, true]] as const) {
+    const manager = await fixture(t, quota ? 3 : undefined);
+    const start = manager.start.bind(manager);
+    manager.start = async (...args) => {
+      const e = await start(...args);
+      e.done = e.done.then(() => {
+        applyWindowsRunnerCompletion(e.info, 0, null, { ...verifiedRunnerTerminal(), stdoutDrained: false });
+      });
+      return e;
+    };
+    const result = await runForeground(manager, options("process.stdout.write('hello');process.stderr.write('world');process.exitCode=" + code));
+    assert.equal(Boolean(result.isError), quota || code !== 0);
+    if (quota) assert.match(result.content[0].text, /exceeded/);
+    else {
+      assert.match(result.content[0].text, /helloworld/);
+      assert.match(result.content[0].text, /Warning.*output may be incomplete/);
+      if (code) assert.match(result.content[0].text, /exited with code 7/);
+    }
+  }
+});
+
+test("Windows warning metadata and unconditional diagnostic; protocol mismatch remains error", async t => {
+  const manager = await fixture(t);
+  const e = await manager.start(options("console.log('done')"));
+  await e.ready;
+  e.detach();
+  await e.done;
+  const previous = process.env.TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS;
+  delete process.env.TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS;
+  const writes: string[] = [];
+  const mock = t.mock.method(process.stderr, "write", (chunk: unknown) => { writes.push(String(chunk)); return true; });
+  try {
+    applyWindowsRunnerCompletion(e.info, 0, null, { ...verifiedRunnerTerminal(), treeEmpty: false });
+    assert.throws(() => applyWindowsRunnerCompletion({ ...e.info }, 125, null, verifiedRunnerTerminal()), /did not match protocol/);
+  } finally {
+    mock.mock.restore();
+    if (previous !== undefined) process.env.TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS = previous;
+  }
+  assert.equal(writes.length, 2);
+  assert.match(writes[0], /execution.windowsRunner.terminalRejected/);
+  assert.ok(writes[0].includes(e.info.executionId));
+  for (const name of ["getExecution", "waitExecution"]) {
+    const result = await handleRuntimeManagement(name, { executionId: e.info.executionId }, undefined, manager);
+    const info = JSON.parse(result.content[0].text);
+    assert.equal(info.completionVerified, false);
+    assert.equal(info.exitCode, 0);
+    assert.equal(info.outputTruncated, false);
+    assert.match(info.warning, /lacked verified/);
+  }
 });

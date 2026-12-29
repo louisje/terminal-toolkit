@@ -44,3 +44,17 @@ Build the approved Windows AMD64 companion from pinned source/toolchain/dependen
 ## Evidence so far
 
 A disposable Go 1.27.5 PoC using existing x/sys Windows APIs proved suspended process assignment, resume, descendant inheritance (Job count 2), TerminateJobObject, Job active count zero and direct child reaping. Tunnel Client has a Windows Job Object test helper, not a production race-free runner; its post-start assignment cannot be treated as this product acceptance. The Toolkit's controlled fallback can fail closed on missing EOF; it does not prove descendant termination. Additional PoC and product integration acceptance remain pending.
+
+### Completion evidence warnings
+
+A protocol-consistent normal or cancelled terminal frame with missing completion
+evidence is reported as a warning, not a verified completion. Metadata includes
+completionVerified=false and warning; runnerOutputIncomplete identifies missing
+drain evidence or runner-reported truncation independently of outputTruncated
+(the local output limit). Foreground responses preserve captured output within
+the existing limits and retain nonzero exit-code errors. Background metadata
+exposes the same fields. Protocol mismatches and unsolicited cancellation remain
+errors. The execution.windowsRunner.terminalRejected diagnostic is emitted to
+Toolkit stderr even without TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS=1, with execution
+ID and bounded completion metadata only. This does not establish that an
+unverified process tree is empty; do not automatically retry commands.

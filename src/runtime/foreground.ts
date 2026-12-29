@@ -48,8 +48,9 @@ export async function runForeground(manager: ExecutionManager, options: Executio
     if (info.stdoutSize + info.stderrSize > LEGACY_BUFFER_LIMIT || info.outputTruncated) return result("Command output exceeded 10 MiB buffer.", true);
     const output = (await readFile(join(execution.directory, "stdout"), "utf8")) + (await readFile(join(execution.directory, "stderr"), "utf8"));
     signal?.throwIfAborted();
-    if (info.exitCode !== 0) return result(output + (output ? "\n" : "") + "Command exited with code " + (info.exitCode ?? "unknown") + ".", true);
-    return result(output);
+    const reported = output + (info.warning ? (output ? "\n" : "") + "[Warning] " + info.warning + (info.runnerOutputIncomplete ? " (output may be incomplete)" : "") : "");
+    if (info.exitCode !== 0) return result(reported + (reported ? "\n" : "") + "Command exited with code " + (info.exitCode ?? "unknown") + ".", true);
+    return result(reported);
   } catch (error) {
     execution.cancel();
     if (signal?.aborted) throw new Error("Command aborted");
