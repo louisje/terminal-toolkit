@@ -1,3 +1,4 @@
+import { executionLoggingScope } from "./executionLogging.js";
 import type { LocalExecutionBinding, TerminalExecutionStatus } from "./executionNotifications.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -132,6 +133,7 @@ export class ExecutionManager {
     if (this.closing) throw new Error("Execution manager is shutting down");
     if (this.starting + this.list().filter(e => e.info.finishedAt === undefined).length >= this.concurrency) throw new Error("Concurrent execution limit reached");
     const id = randomUUID();
+    const log = executionLoggingScope.getStore();
     const publish = binding?.publisher.bind(binding.conversation, id);
     this.starting++;
     let directory: string;
@@ -155,6 +157,8 @@ export class ExecutionManager {
     let collectors: Promise<void>[] = [];
     const info: ExecutionInfo = { executionId: id, tool: options.tool, status: "starting", background: false,
       startedAt: Date.now(), stdoutSize: 0, stderrSize: 0 };
+    const emit = () => { try { log?.({ executionId: id, status: info.status, background: info.background, exitCode: info.exitCode, timestamp: Date.now() }); } catch { /* Diagnostics cannot affect execution. */ } };
+    const transition = (status: ExecutionStatus) => { if (info.status !== status) { info.status = status; emit(); } };
     let readyResolve!: () => void;
     let readyReject!: (error: Error) => void;
     let doneResolve!: () => void;
@@ -204,19 +208,22 @@ export class ExecutionManager {
     };
     const execution: Execution = { info, directory, ready, done, cancel: () => {
       if (finishing || info.finishedAt !== undefined || info.status === "cancelling") return;
-      info.status = "cancelling";
+      transition("cancelling");
       runtimeDiagnostic("execution.cancel", { executionId: id, pid: child?.pid });
       requestTreeTermination();
       scheduleCancelledDrain();
     }, detach: () => {
       signal?.throwIfAborted();
       if (info.status === "cancelling") throw new Error("Execution cancelled");
+      const wasBackground = info.background;
       info.background = true;
       info.detachedAt ??= Date.now();
+      if (!wasBackground) emit();
       signal?.removeEventListener("abort", onAbort);
       notify();
     }};
     this.entries.set(id, execution);
+    emit();
     const onAbort = () => execution.cancel();
     signal?.addEventListener("abort", onAbort, { once: true });
     const finish = async (code: number | null, exitSignal: NodeJS.Signals | null, error?: Error) => {
@@ -275,6 +282,7 @@ export class ExecutionManager {
       const cancelled = windowsRunner ? runnerCancelled : info.status === "cancelling";
       info.status = cancelled ? (cancelClosureUnconfirmed ? "failed" : "cancelled") : error || info.error || finalCode !== 0 ? "failed" : "completed";
       info.finishedAt = Date.now();
+      emit();
       runtimeDiagnostic("execution.finished", { executionId: id, pid: info.pid, status: info.status });
       signal?.removeEventListener("abort", onAbort);
       doneResolve();
@@ -310,7 +318,7 @@ export class ExecutionManager {
         });
         child = windowsRunner.child;
         void windowsRunner.ready.then(() => {
-          if (info.status === "starting") info.status = "running";
+          if (info.status === "starting") transition("running");
           readyResolve();
         }, failure => {
           info.error ??= failure.message;
@@ -327,7 +335,7 @@ export class ExecutionManager {
           if (forcedDrain && info.status === "cancelling") return;
           info.error ??= String(error);
           if (child?.pid && !observedExit) {
-            if (windowsRunner) { info.status = "cancelling"; windowsRunner.cancel(); }
+            if (windowsRunner) { transition("cancelling"); windowsRunner.cancel(); }
             else killProcessTree(child.pid);
           }
         }).finally(() => runtimeDiagnostic("execution.collector.done", { executionId: id, pid: info.pid, stream: name }));
@@ -337,7 +345,7 @@ export class ExecutionManager {
         if (windowsRunner) {
           if (info.status === "cancelling") windowsRunner.cancel();
         } else {
-          if (info.status !== "cancelling") info.status = "running";
+          if (info.status !== "cancelling") transition("running");
           else requestTreeTermination();
           readyResolve();
         }

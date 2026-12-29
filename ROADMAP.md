@@ -4,6 +4,9 @@
 
 ## Planned
 
+### EN — Execution Lifecycle Logging
+- [ ] EN-2 Serialized persistent reader；EN-3 local structured logging；EN-4 整合驗收與結案。見 [設計](docs/execution-logging-design.md)。
+
 ### S — Release signing and trust
 - [x] S0 盤點完成；依 Louis 最新要求採 GitHub OIDC keyless＋人工核准，不額外管理私鑰：[Release signing and trust policy](docs/release-signing-trust-design.md)。
 - [ ] S1 本機 synthetic fixture policy/schema、既有 verifier binding、拒絕錯 identity/digest/subject/unknown/revoked/replayed key；不修改正式預設。

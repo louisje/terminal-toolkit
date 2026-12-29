@@ -39410,9 +39410,80 @@ var require_xterm_headless = __commonJS({
   }
 });
 
+// src/runtime/executionLogging.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+function parseExecutionLog(value) {
+  if (!value || typeof value !== "object") return;
+  const e = value;
+  if (typeof e.executionId !== "string" || !/^[a-f0-9-]{36}$/i.test(e.executionId) || !["starting", "running", "cancelling", "completed", "failed", "cancelled"].includes(e.status) || typeof e.background !== "boolean" || !Number.isSafeInteger(e.timestamp) || e.exitCode !== void 0 && e.exitCode !== null && !Number.isSafeInteger(e.exitCode)) return;
+  return { executionId: e.executionId, status: e.status, background: e.background, timestamp: e.timestamp, exitCode: e.exitCode };
+}
+function boundedExecutionLogger(send) {
+  const queue = [];
+  let active = true, sending = false;
+  const pump = () => {
+    if (!active || sending || !queue.length) return;
+    const event = queue.shift();
+    if (!event) return;
+    sending = true;
+    void Promise.resolve().then(() => active ? send(event) : void 0).catch(() => {
+    }).finally(() => {
+      sending = false;
+      pump();
+    });
+  };
+  return {
+    publish(event) {
+      if (!active || queue.length + Number(sending) >= 64) return;
+      queue.push(event);
+      pump();
+    },
+    close() {
+      active = false;
+      queue.length = 0;
+    }
+  };
+}
+function installExecutionLogging(server) {
+  let level;
+  let initialized = false;
+  const previousInitialized = server.oninitialized;
+  server.oninitialized = () => {
+    initialized = true;
+    previousInitialized?.();
+  };
+  const enabled = () => initialized && level !== void 0;
+  const logger = boundedExecutionLogger(async (event) => {
+    const severity = event.status === "failed" ? "error" : "info";
+    if (initialized && level !== void 0 && levels.indexOf(severity) >= levels.indexOf(level)) {
+      await server.sendLoggingMessage({ level: severity, logger: "execution", data: { event: "execution.statusChanged", ...event } });
+    }
+  });
+  server.setRequestHandler(SetLevelRequestSchema, async (request) => {
+    level = request.params.level;
+    return {};
+  });
+  const previousClose = server.onclose;
+  server.onclose = () => {
+    initialized = false;
+    logger.close();
+    previousClose?.();
+  };
+  return { enabled, publish: logger.publish };
+}
+var executionLoggingScope, levels;
+var init_executionLogging = __esm({
+  "src/runtime/executionLogging.ts"() {
+    "use strict";
+    init_types();
+    executionLoggingScope = new AsyncLocalStorage();
+    levels = ["debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"];
+  }
+});
+
 // src/requestContext.ts
 import { createHmac as createHmac2, randomBytes as randomBytes4 } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 function fingerprint(kind, value) {
   if (typeof value !== "string" || !value) return void 0;
   return createHmac2("sha256", identityKey).update(kind).update("\0").update(value).digest("hex");
@@ -39450,7 +39521,7 @@ var init_requestContext = __esm({
   "src/requestContext.ts"() {
     "use strict";
     identityKey = process.env.TERMINAL_TOOLKIT_IDENTITY_KEY || randomBytes4(32).toString("hex");
-    requestContextStorage = new AsyncLocalStorage();
+    requestContextStorage = new AsyncLocalStorage2();
   }
 });
 
@@ -39753,7 +39824,7 @@ var init_memoryLifecycle = __esm({
 });
 
 // src/runtime/timeoutWarning.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 function installTimeoutWarning(server) {
   const pending = /* @__PURE__ */ new Map();
   const previous = server.fallbackNotificationHandler;
@@ -39786,7 +39857,7 @@ var timeoutWarningScope, supportsTimeoutWarning;
 var init_timeoutWarning = __esm({
   "src/runtime/timeoutWarning.ts"() {
     "use strict";
-    timeoutWarningScope = new AsyncLocalStorage2();
+    timeoutWarningScope = new AsyncLocalStorage3();
     supportsTimeoutWarning = (name) => name === "execute" || name === "waitExecution";
   }
 });
@@ -61979,6 +62050,7 @@ var ExecutionManager;
 var init_manager = __esm({
   "src/runtime/manager.ts"() {
     "use strict";
+    init_executionLogging();
     init_processTree();
     init_windowsJobRunner();
     init_retention();
@@ -62031,6 +62103,7 @@ var init_manager = __esm({
         if (this.closing) throw new Error("Execution manager is shutting down");
         if (this.starting + this.list().filter((e) => e.info.finishedAt === void 0).length >= this.concurrency) throw new Error("Concurrent execution limit reached");
         const id2 = randomUUID4();
+        const log = executionLoggingScope.getStore();
         const publish = binding2?.publisher.bind(binding2.conversation, id2);
         this.starting++;
         let directory;
@@ -62068,6 +62141,18 @@ var init_manager = __esm({
           startedAt: Date.now(),
           stdoutSize: 0,
           stderrSize: 0
+        };
+        const emit = () => {
+          try {
+            log?.({ executionId: id2, status: info.status, background: info.background, exitCode: info.exitCode, timestamp: Date.now() });
+          } catch {
+          }
+        };
+        const transition = (status) => {
+          if (info.status !== status) {
+            info.status = status;
+            emit();
+          }
         };
         let readyResolve;
         let readyReject;
@@ -62117,19 +62202,22 @@ var init_manager = __esm({
         };
         const execution2 = { info, directory, ready, done, cancel: () => {
           if (finishing || info.finishedAt !== void 0 || info.status === "cancelling") return;
-          info.status = "cancelling";
+          transition("cancelling");
           runtimeDiagnostic("execution.cancel", { executionId: id2, pid: child?.pid });
           requestTreeTermination();
           scheduleCancelledDrain();
         }, detach: () => {
           signal?.throwIfAborted();
           if (info.status === "cancelling") throw new Error("Execution cancelled");
+          const wasBackground = info.background;
           info.background = true;
           info.detachedAt ??= Date.now();
+          if (!wasBackground) emit();
           signal?.removeEventListener("abort", onAbort);
           notify();
         } };
         this.entries.set(id2, execution2);
+        emit();
         const onAbort = () => execution2.cancel();
         signal?.addEventListener("abort", onAbort, { once: true });
         const finish = async (code, exitSignal, error62) => {
@@ -62198,6 +62286,7 @@ var init_manager = __esm({
           const cancelled = windowsRunner ? runnerCancelled : info.status === "cancelling";
           info.status = cancelled ? cancelClosureUnconfirmed ? "failed" : "cancelled" : error62 || info.error || finalCode !== 0 ? "failed" : "completed";
           info.finishedAt = Date.now();
+          emit();
           runtimeDiagnostic("execution.finished", { executionId: id2, pid: info.pid, status: info.status });
           signal?.removeEventListener("abort", onAbort);
           doneResolve();
@@ -62237,7 +62326,7 @@ var init_manager = __esm({
             });
             child = windowsRunner.child;
             void windowsRunner.ready.then(() => {
-              if (info.status === "starting") info.status = "running";
+              if (info.status === "starting") transition("running");
               readyResolve();
             }, (failure2) => {
               info.error ??= failure2.message;
@@ -62258,7 +62347,7 @@ var init_manager = __esm({
             info.error ??= String(error62);
             if (child?.pid && !observedExit) {
               if (windowsRunner) {
-                info.status = "cancelling";
+                transition("cancelling");
                 windowsRunner.cancel();
               } else killProcessTree(child.pid);
             }
@@ -62269,7 +62358,7 @@ var init_manager = __esm({
             if (windowsRunner) {
               if (info.status === "cancelling") windowsRunner.cancel();
             } else {
-              if (info.status !== "cancelling") info.status = "running";
+              if (info.status !== "cancelling") transition("running");
               else requestTreeTermination();
               readyResolve();
             }
@@ -72753,6 +72842,7 @@ function readPackageVersion() {
 var VERSION = readPackageVersion();
 
 // src/tools/index.ts
+init_executionLogging();
 init_registry();
 init_memoryLifecycle();
 init_timeoutWarning();
@@ -74162,12 +74252,13 @@ async function handleSkillDiscovery(name, args2) {
 init_outputLimit();
 function registerTools(server, manager, piExtraOperators = true, codemode = false, skills2 = false) {
   const withWarning = installTimeoutWarning(server);
+  const logging = installExecutionLogging(server);
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: codemode ? [codemodeDefinition] : [...getMcpToolDefinitions(piExtraOperators), ...skills2 ? skillDiscoveryDefinitions : []]
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args2 } = request.params;
-    return withWarning(extra.requestId, name, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" } : {} }, async () => {
+    return withWarning(extra.requestId, name, () => executionLoggingScope.run(logging.enabled() ? logging.publish : void 0, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" } : {} }, async () => {
       try {
         if (codemode) {
           if (name !== "codemode") throw new Error(`Unknown tool: ${name}`);
@@ -74187,7 +74278,7 @@ function registerTools(server, manager, piExtraOperators = true, codemode = fals
           isError: true
         };
       }
-    }));
+    })));
   });
 }
 async function dispatchTool(manager, name, args2, piExtraOperators = true, signal) {
@@ -74486,6 +74577,7 @@ function createServerWithManager(manager, piExtraOperators = true, codemode = fa
     },
     {
       capabilities: {
+        logging: {},
         tools: {},
         prompts: {},
         resources: {},
@@ -74595,6 +74687,7 @@ async function startServer(options2 = {}) {
 init_runtime();
 
 // src/client.ts
+init_executionLogging();
 init_ndjson();
 init_socketSecurity();
 init_timeoutWarning();
@@ -74603,6 +74696,7 @@ init_requestContext();
 import * as fs18 from "fs";
 
 // src/transport/socket.ts
+init_executionLogging();
 init_ndjson();
 init_socketSecurity();
 init_registry();
@@ -74855,6 +74949,13 @@ function createToolProxyServer(socketPath, manager, onClientConnected, piExtraOp
       unsubscribeExit = void 0;
     };
     let clientPiExtraOperators = piExtraOperators;
+    const publishExecutionLog = (event) => {
+      if (socket.destroyed) return;
+      const frame = JSON.stringify({ event: "execution.logging", data: event }) + "\n";
+      let pending = 0;
+      for (const connection2 of connections.values()) pending += connection2.socket.writableLength;
+      if (Buffer.byteLength(frame) <= MAX_SOCKET_PENDING_BYTES - pending) socket.write(frame);
+    };
     let connectionMode2;
     socket.on("data", (data) => {
       let lines;
@@ -75007,7 +75108,7 @@ function createToolProxyServer(socketPath, manager, onClientConnected, piExtraOp
                   const execute = (signal) => handleToolRequest(manager, request, onClientConnected, clientPiExtraOperators, (enabled) => {
                     clientPiExtraOperators = clientPiExtraOperators || enabled;
                   }, signal);
-                  return execute(controller.signal);
+                  return executionLoggingScope.run(request.executionLogging === true ? publishExecutionLog : void 0, () => execute(controller.signal));
                 }));
                 if (!controller.signal.aborted && !socket.destroyed) writeFrame(socket, JSON.stringify(response) + "\n");
               } catch (error62) {
@@ -75273,6 +75374,11 @@ async function startMcpClientMode(socketPath, options2 = {}) {
         for (const line of reader.push(data)) {
           if (!line.trim()) continue;
           const response = JSON.parse(line);
+          if (response.event === "execution.logging") {
+            const event = parseExecutionLog(response.data);
+            if (socket === next2 && logging?.enabled() && event) logging.publish(event);
+            continue;
+          }
           const pending = pendingRequests.get(response.id);
           if (!pending) continue;
           pendingRequests.delete(response.id);
@@ -75412,6 +75518,7 @@ async function startMcpClientMode(socketPath, options2 = {}) {
     },
     {
       capabilities: {
+        logging: {},
         tools: options2.experimentToolsListChanged ? { listChanged: true } : {},
         resources: {},
         ...options2.experimentMcpEvents ? { events: {} } : {},
@@ -75424,6 +75531,7 @@ async function startMcpClientMode(socketPath, options2 = {}) {
     if (socket && !socket.destroyed) void sendRequest("connectionMode", { mode: mode ?? null }).catch(() => {
     });
   });
+  const logging = installExecutionLogging(server);
   const withWarning = installTimeoutWarning(server);
   if (options2.experimentInitialize) enableInitializeExperiment(server);
   if (options2.experimentToolsListChanged) enableToolsListChangedExperiment(server);
@@ -75440,7 +75548,7 @@ async function startMcpClientMode(socketPath, options2 = {}) {
       if (!activeSocket.destroyed) activeSocket.write(frame);
     };
     const id2 = ++requestId;
-    const request = { id: id2, method, params, requestContext: requestContextStorage.getStore() };
+    const request = { id: id2, method, params, requestContext: requestContextStorage.getStore(), ...logging?.enabled() ? { executionLogging: true } : {} };
     return new Promise((resolve6, reject) => {
       if (signal?.aborted) {
         reject(new Error("Tool call aborted"));
@@ -83683,10 +83791,10 @@ async function promptForPermissions() {
     };
     const cycleAccess = (item, direction) => {
       if (item.type === "path") {
-        const levels = ["read-write", "read-only", "blocked"];
-        const current = levels.indexOf(item.access);
-        const next2 = (current + direction + levels.length) % levels.length;
-        item.access = levels[next2];
+        const levels2 = ["read-write", "read-only", "blocked"];
+        const current = levels2.indexOf(item.access);
+        const next2 = (current + direction + levels2.length) % levels2.length;
+        item.access = levels2[next2];
       } else {
         item.access = item.access === "allowed" ? "blocked" : "allowed";
       }
@@ -83861,13 +83969,13 @@ async function promptForPermissions() {
         } else if (key === "\x7F" || key === "\b") {
           inputBuffer = inputBuffer.slice(0, -1);
         } else if (key === "\x1B[C") {
-          const levels = ["read-write", "read-only", "blocked"];
-          const current = levels.indexOf(inputAccessLevel);
-          inputAccessLevel = levels[(current + 1) % levels.length];
+          const levels2 = ["read-write", "read-only", "blocked"];
+          const current = levels2.indexOf(inputAccessLevel);
+          inputAccessLevel = levels2[(current + 1) % levels2.length];
         } else if (key === "\x1B[D") {
-          const levels = ["read-write", "read-only", "blocked"];
-          const current = levels.indexOf(inputAccessLevel);
-          inputAccessLevel = levels[(current - 1 + levels.length) % levels.length];
+          const levels2 = ["read-write", "read-only", "blocked"];
+          const current = levels2.indexOf(inputAccessLevel);
+          inputAccessLevel = levels2[(current - 1 + levels2.length) % levels2.length];
         } else if (key.length === 1 && key >= " " && key <= "~") {
           inputBuffer += key;
         } else {

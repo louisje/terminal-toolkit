@@ -41,6 +41,7 @@ export function createServerWithManager(manager: TerminalManager, piExtraOperato
     },
     {
       capabilities: {
+        logging: {},
         tools: {},
         prompts: {},
         resources: {},

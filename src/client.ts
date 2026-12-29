@@ -1,3 +1,4 @@
+import { installExecutionLogging, parseExecutionLog } from "./runtime/executionLogging.js";
 import { NdjsonReader, FrameBudget, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_PENDING_BYTES } from "./transport/ndjson.js";
 import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js";
 import { installTimeoutWarning, timeoutWarningScope } from "./runtime/timeoutWarning.js";
@@ -37,6 +38,7 @@ interface SocketRequest {
   method: string;
   params?: Record<string, unknown>;
   requestContext?: RequestContext;
+  executionLogging?: boolean;
 }
 
 interface SocketResponse {
@@ -133,7 +135,12 @@ export async function startMcpClientMode(
       try {
         for (const line of reader.push(data)) {
           if (!line.trim()) continue;
-          const response = JSON.parse(line) as SocketResponse;
+          const response = JSON.parse(line) as SocketResponse & { event?: string; data?: unknown };
+          if (response.event === "execution.logging") {
+            const event = parseExecutionLog(response.data);
+            if (socket === next && logging?.enabled() && event) logging.publish(event);
+            continue;
+          }
           const pending = pendingRequests.get(response.id);
           if (!pending) continue;
           pendingRequests.delete(response.id);
@@ -259,6 +266,7 @@ export async function startMcpClientMode(
     },
     {
       capabilities: {
+        logging: {},
         tools: options.experimentToolsListChanged ? { listChanged: true } : {},
         resources: {},
         ...(options.experimentMcpEvents ? { events: {} } : {}),
@@ -271,6 +279,7 @@ export async function startMcpClientMode(
     proxyMode = mode;
     if (socket && !socket.destroyed) void sendRequest("connectionMode", { mode: mode ?? null }).catch(() => {});
   });
+  const logging = installExecutionLogging(server);
   const withWarning = installTimeoutWarning(server);
   if (options.experimentInitialize) enableInitializeExperiment(server);
 
@@ -291,7 +300,7 @@ export async function startMcpClientMode(
       if (!activeSocket.destroyed) activeSocket.write(frame);
     };
     const id = ++requestId;
-    const request: SocketRequest = { id, method, params, requestContext: requestContextStorage.getStore() };
+    const request: SocketRequest = { id, method, params, requestContext: requestContextStorage.getStore(), ...(logging?.enabled() ? { executionLogging: true } : {}) };
 
     return new Promise((resolve, reject) => {
       if (signal?.aborted) { reject(new Error("Tool call aborted")); return; }

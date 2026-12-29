@@ -1,3 +1,4 @@
+import { executionLoggingScope, installExecutionLogging } from "../runtime/executionLogging.js";
 import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "./memoryLifecycle.js";
 import { installTimeoutWarning } from "../runtime/timeoutWarning.js";
@@ -40,6 +41,7 @@ import { limitResponseForTool } from "./outputLimit.js";
 
 export function registerTools(server: Server, manager: TerminalManager, piExtraOperators = true, codemode = false, skills = false): void {
   const withWarning = installTimeoutWarning(server);
+  const logging = installExecutionLogging(server);
   // Register list tools handler
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: codemode ? [codemodeDefinition] : [...getMcpToolDefinitions(piExtraOperators), ...(skills ? skillDiscoveryDefinitions : [])],
@@ -48,7 +50,7 @@ export function registerTools(server: Server, manager: TerminalManager, piExtraO
   // Register call tool handler
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
-    return withWarning(extra.requestId, name, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...(connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" as const } : {}) }, async () => {
+    return withWarning(extra.requestId, name, () => executionLoggingScope.run(logging.enabled() ? logging.publish : undefined, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...(connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" as const } : {}) }, async () => {
     try {
       if (codemode) {
         if (name !== "codemode") throw new Error(`Unknown tool: ${name}`);
@@ -68,7 +70,7 @@ export function registerTools(server: Server, manager: TerminalManager, piExtraO
         isError: true,
       };
     }
-    }));
+    })));
   });
 }
 

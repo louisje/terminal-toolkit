@@ -1,3 +1,4 @@
+import { executionLoggingScope, type ExecutionLog } from "../runtime/executionLogging.js";
 import { NdjsonReader, FrameBudget, FrameRateLimiter, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_CONNECTIONS, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_REQUESTS, MAX_SOCKET_PENDING_BYTES } from "./ndjson.js";
 import { prepareSocketPath, secureSocketListener, listenSecurely } from "../utils/socketSecurity.js";
 import { initializeRuntimeRegistry } from "../runtime/registry.js";
@@ -40,6 +41,7 @@ interface SocketRequest {
   method: string;
   params?: Record<string, unknown>;
   requestContext?: RequestContext;
+  executionLogging?: boolean;
 }
 
 interface SocketResponse {
@@ -206,6 +208,13 @@ export function createToolProxyServer(
       unsubscribeExit = undefined;
     };
     let clientPiExtraOperators = piExtraOperators;
+    const publishExecutionLog = (event: ExecutionLog) => {
+      if (socket.destroyed) return;
+      const frame = JSON.stringify({ event: "execution.logging", data: event }) + "\n";
+      let pending = 0;
+      for (const connection of connections.values()) pending += connection.socket.writableLength;
+      if (Buffer.byteLength(frame) <= MAX_SOCKET_PENDING_BYTES - pending) socket.write(frame);
+    };
     let connectionMode: StdioForwardingMode | undefined;
 
     socket.on("data", (data: Buffer) => {
@@ -349,7 +358,7 @@ export function createToolProxyServer(
               try {
                 const response = await timeoutWarningScope.run(warning.signal, () => requestContextStorage.run({ ...request.requestContext, ...(connectionMode ? { stdioForwardingMode: connectionMode, modeSource: "initialize-metadata" as const } : {}) }, () => {
                   const execute = (signal: AbortSignal) => handleToolRequest(manager, request, onClientConnected, clientPiExtraOperators, (enabled) => { clientPiExtraOperators = clientPiExtraOperators || enabled; }, signal);
-                  return execute(controller.signal);
+                  return executionLoggingScope.run(request.executionLogging === true ? publishExecutionLog : undefined, () => execute(controller.signal));
                 }));
                 if (!controller.signal.aborted && !socket.destroyed) writeFrame(socket, JSON.stringify(response) + "\n");
               } catch (error) {
