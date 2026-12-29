@@ -76,9 +76,9 @@ func TestRunnerProcessFixture(t *testing.T) {
 			time.Sleep(time.Second)
 		}
 	case "descendant":
-		writeOwnedPID(os.Getenv("TTJR_PIDFILE"))
 		fmt.Fprintln(os.Stdout, "DESCENDANT_READY")
 		fmt.Fprintln(os.Stderr, "DESCENDANT_STDERR_READY")
+		writeOwnedPID(os.Getenv("TTJR_PIDFILE"))
 		for {
 			time.Sleep(time.Second)
 		}
@@ -377,7 +377,7 @@ func TestRunnerParentEOFReapsChildAndReportsVerifiedStatus(t *testing.T) {
 func TestRunnerOutputBackpressureIsBoundedAndTruncated(t *testing.T) {
 	r := startFixture(t, "large-output", nil, true)
 	writeInput(t, r, nil)
-	status := readTerminal(t, r)
+	status := readTerminalWithin(t, r, outputIdleTimeout+jobCleanupGrace+directProcessGrace+cancellationDrainDeadline+time.Second)
 	waitRunner(t, r, 125)
 	if status.Status != "failed" || !status.Truncated || status.StdoutDrained {
 		t.Fatalf("backpressure was not bounded/fail-closed: %+v", status)
@@ -559,6 +559,11 @@ func sendCancel(t *testing.T, r *runHarness) {
 
 func readTerminal(t *testing.T, r *runHarness) frame {
 	t.Helper()
+	return readTerminalWithin(t, r, 5*time.Second)
+}
+
+func readTerminalWithin(t *testing.T, r *runHarness, limit time.Duration) frame {
+	t.Helper()
 	type response struct {
 		f   frame
 		err error
@@ -593,7 +598,7 @@ func readTerminal(t *testing.T, r *runHarness) frame {
 			t.Fatalf("expected terminal frame, got %+v; phases=%v", x.f, r.phases)
 		}
 		return x.f
-	case <-time.After(5 * time.Second):
+	case <-time.After(limit):
 		if r.control != nil {
 			_ = r.control.Close()
 			r.control = nil
@@ -699,7 +704,7 @@ func waitPID(t *testing.T, path string) windows.Handle {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		b, err := os.ReadFile(path)
-		if err == nil {
+		if err == nil && len(strings.TrimSpace(string(b))) != 0 {
 			pid, e := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 32)
 			if e != nil {
 				t.Fatal(e)

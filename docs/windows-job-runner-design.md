@@ -26,6 +26,12 @@ The first implementation and default is a prebuilt Go companion for Windows exec
 
 ## Opt-in status diagnostics
 
+### OD-1–OD-6 output drain investigation
+OD-1 static review: explicit stdin/stdout/stderr handle allowlist; downstream async disk writes may propagate backpressure. The monitor stops before drain, and job_empty is emitted unconditionally. Actual incident cause remains unknown.
+OD-2 source candidate: timeout error retains its prefix and appends bounded per-stream phase, EOF, phase age and last-progress age (-1 means no progress). Read/write/close/done observations contain no payload or path. Snapshot is observational, not proof of causation. Existing two-second deadline and failure semantics unchanged. Focused gated read/write and progress/EOF fixtures and full native Go suite passed on Windows; packaged binary unchanged.
+OD-3 source candidate shares the write-age check across monitorJob and waitReaders, polling every 10ms during drain without resetting write age or extending the 2s hard deadline. Deadline errors retain drain metadata and include backpressure when applicable. An overdue writer may fail drain before the hard deadline; incomplete output remains fail-closed. Simulated post-job aged writer, read/EOF and independent stream order fixtures plus existing native cancellation/parent EOF tests PASS x3; full native Go suite PASS. Combined real fault injection and packaged MCP qualification were outside final personal-use scope. OD-4 source candidate separates job/direct cleanup (2s each), per-stream output idle (5s), and absolute normal drain (30s). Positive read/write progress refreshes idle only; pre-drain write age is retained. Observed cancellation or monitor failure retains 2s drain to respect existing adapter 10s cancellation bound. Late cancellation during drain was addressed in OD-5; adapter unchanged. Focused policy fixtures and full native suite PASS; slow-progress and hard-limit fixtures use scaled durations. OD-5 and OD-6 results are recorded below.
+
+
 Set TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS=1 in the process environment to enable the existing metadata-only runtime diagnostic stream. Windows runner terminal rejection records use the fixed event execution.windowsRunner.terminalRejected and only expose runner exit code/signal, a bounded terminal status enum (normal_exit, cancelled, failed, or unknown), terminal-complete state, and tree/direct-child/output-drain/truncation booleans. They do not include commands, working directories, payloads, stdout/stderr, environment values, or pipe names.
 
 This diagnostic is opt-in observability. It does not relax completion checks, identify the cause of a prior status error by itself, or prove that a live incident is fixed.
@@ -58,3 +64,13 @@ errors. The execution.windowsRunner.terminalRejected diagnostic is emitted to
 Toolkit stderr even without TERMINAL_TOOLKIT_RUNTIME_DIAGNOSTICS=1, with execution
 ID and bounded completion metadata only. This does not establish that an
 unverified process tree is empty; do not automatically retry commands.
+
+
+### OD-5 completion contract
+The job_empty phase requires a successful active-count query with zero processes and direct process signal; terminal evidence is independently rechecked. Phase write failure is retained. Drain consumes the one-shot late control message; cancellation sets cancelled, control errors remain failures, and either shortens the remaining hard deadline to at most 2s without extending it. Incomplete output remains failed/truncated; collector completion flags describe settled collectors, not standalone proof of success. Existing adapter requires matching process exit, verified tree/direct/collectors and no truncation. Its 10s cancellation limit is unchanged. Native focused x3 and full suite PASS; adapter/manager focused 4/4 PASS. Real packaged late cancellation was not tested under the final personal-use scope.
+
+### OD-6 personal-use qualification scope
+Owner-approved scope: final code review, combined OD-6.2-6.5 single qualification round, then documentation and closure. Independent OD-6.6 MCP E2E gate is waived. Record results in documentation without retaining a separate evidence archive; reclaim confirmed OD-specific temporary evidence/resources after verification. Preserve unrelated task resources and installed binaries.
+
+### Output drain personal-use closure (2026-12-30)
+Final source review and one isolated Windows AMD64 build/qualification round passed (Go 1.27.5; focused native tests 15.219s). Candidate was hashed and reclaimed; no separate evidence archive retained. Native backpressure, cancellation, control fault and payload fixtures passed; post-job blocking, slow progress, hard deadline and late cancellation use existing simulated/scaled fixtures, not full packaged fault injection. Independent MCP E2E and package deployment were waived for personal-use source closure. Original intermittent incident was not reproduced. Existing wall-clock write-age check and deadline-boundary cleanup behavior remain conservative limitations. Installed runner unchanged. OD closed with no scheduled follow-up.

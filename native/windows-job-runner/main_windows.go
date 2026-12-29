@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -24,10 +25,14 @@ import (
 )
 
 const (
-	cleanupGrace   = 2 * time.Second
-	startupGrace   = 5 * time.Second
-	controlVersion = 1
-	runnerVersion  = "1.0.0"
+	jobCleanupGrace           = 2 * time.Second
+	directProcessGrace        = 2 * time.Second
+	outputIdleTimeout         = 5 * time.Second
+	drainHardDeadline         = 30 * time.Second
+	cancellationDrainDeadline = 2 * time.Second
+	startupGrace              = 5 * time.Second
+	controlVersion            = 1
+	runnerVersion             = "1.0.0"
 )
 
 type accounting struct {
@@ -55,15 +60,71 @@ type drainResult struct {
 	Err    error
 }
 
+// Collector state is metadata only; never retain payloads or OS error text.
+type collectorState struct {
+	mu              sync.Mutex
+	phase           string
+	since, progress time.Time
+	eof             bool
+}
+
+func (s *collectorState) begin(phase string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.phase, s.since = phase, time.Now()
+}
+
+func (s *collectorState) end(n int, eof bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n > 0 {
+		s.progress = time.Now()
+	}
+	s.eof = s.eof || eof
+	s.phase, s.since = "idle", time.Now()
+}
+
+func (s *collectorState) diagnostic(name string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	phase := s.phase
+	if phase == "" {
+		phase = "pending"
+	}
+	age, progressAge := int64(0), int64(-1)
+	if !s.since.IsZero() {
+		age = time.Since(s.since).Milliseconds()
+	}
+	if !s.progress.IsZero() {
+		progressAge = time.Since(s.progress).Milliseconds()
+	}
+	return fmt.Sprintf("%s phase=%s eof=%t phaseAgeMs=%d lastProgressAgeMs=%d", name, phase, s.eof, age, progressAge)
+}
+
+type trackedReader struct {
+	src   io.Reader
+	state *collectorState
+}
+
+func (r *trackedReader) Read(p []byte) (int, error) {
+	r.state.begin("read")
+	n, err := r.src.Read(p)
+	r.state.end(n, errors.Is(err, io.EOF))
+	return n, err
+}
+
 type trackedWriter struct {
 	dst     io.Writer
+	state   *collectorState
 	started atomic.Int64
 }
 
 func (w *trackedWriter) Write(p []byte) (int, error) {
+	w.state.begin("write")
 	w.started.Store(time.Now().UnixNano())
 	n, err := w.dst.Write(p)
 	w.started.Store(0)
+	w.state.end(n, false)
 	return n, err
 }
 
@@ -189,27 +250,27 @@ func run(args []string) result {
 	_ = windows.CloseHandle(stdinHandle)
 	stdinHandle = 0
 	if err := windows.AssignProcessToJobObject(job, pi.Process); err != nil {
-		cleanupErr := terminateAndReap(pi.Process, 125, cleanupGrace)
+		cleanupErr := terminateAndReap(pi.Process, 125, directProcessGrace)
 		closeHandles(outR, errR)
 		return fail(errors.Join(fmt.Errorf("assign suspended process to Job (not resumed): %w", err), cleanupErr))
 	}
 	if _, err := windows.ResumeThread(pi.Thread); err != nil {
 		termErr := windows.TerminateJobObject(job, 125)
-		emptyErr := waitForEmpty(job, cleanupGrace)
-		directErr := waitDirect(pi.Process, cleanupGrace)
+		emptyErr := waitForEmpty(job, jobCleanupGrace)
+		directErr := waitDirect(pi.Process, directProcessGrace)
 		closeHandles(outR, errR)
 		return fail(errors.Join(fmt.Errorf("resume assigned process: %w", err), termErr, emptyErr, directErr))
 	}
 	if err := writeFrame(frame{Type: "phase", Command: "process_resumed"}); err != nil {
 		_ = windows.TerminateJobObject(job, 125)
-		_ = waitForEmpty(job, cleanupGrace)
-		_ = waitDirect(pi.Process, cleanupGrace)
+		_ = waitForEmpty(job, jobCleanupGrace)
+		_ = waitDirect(pi.Process, directProcessGrace)
 		return fail(fmt.Errorf("write process-resumed phase: %w", err))
 	}
 
 	readerDone := make(chan drainResult, 2)
-	stdoutWriter := &trackedWriter{dst: os.Stdout}
-	stderrWriter := &trackedWriter{dst: os.Stderr}
+	stdoutWriter := &trackedWriter{dst: os.Stdout, state: &collectorState{}}
+	stderrWriter := &trackedWriter{dst: os.Stderr, state: &collectorState{}}
 	go drainChildOutput(outR, stdoutWriter, "stdout", readerDone)
 	go drainChildOutput(errR, stderrWriter, "stderr", readerDone)
 
@@ -223,13 +284,22 @@ func run(args []string) result {
 			job = 0
 			waitErr = errors.Join(waitErr, fmt.Errorf("terminate Job: %w", termErr))
 		} else {
-			waitErr = errors.Join(waitErr, waitForEmpty(job, cleanupGrace))
+			waitErr = errors.Join(waitErr, waitForEmpty(job, jobCleanupGrace))
 		}
-		waitErr = errors.Join(waitErr, waitDirect(pi.Process, cleanupGrace))
+		waitErr = errors.Join(waitErr, waitDirect(pi.Process, directProcessGrace))
 	}
 
-	_ = writeFrame(frame{Type: "phase", Command: "job_empty"})
-	outDone, errDone, drainErr := waitReaders(readerDone, cleanupGrace)
+	if job != 0 {
+		active, err := activeCount(job)
+		if err == nil && active == 0 && waitDirect(pi.Process, 0) == nil {
+			waitErr = errors.Join(waitErr, writeFrame(frame{Type: "phase", Command: "job_empty"}))
+		}
+	}
+	hard := drainHardDeadline
+	if cancelled || waitErr != nil {
+		hard = cancellationDrainDeadline
+	}
+	outDone, errDone, drainErr := waitReadersControlled(readerDone, outputIdleTimeout, hard, stdoutWriter, stderrWriter, cancel, &cancelled)
 	var childExit uint32
 	exitErr := windows.GetExitCodeProcess(pi.Process, &childExit)
 	waitErr = errors.Join(waitErr, drainErr, exitErr)
@@ -396,19 +466,16 @@ func monitorJob(job, process windows.Handle, cancel <-chan error, writers ...*tr
 			if err := windows.TerminateJobObject(job, 130); err != nil {
 				return true, fmt.Errorf("terminate Job: %w", err)
 			}
-			if err := waitForEmpty(job, cleanupGrace); err != nil {
+			if err := waitForEmpty(job, jobCleanupGrace); err != nil {
 				return true, err
 			}
-			if err := waitDirect(process, cleanupGrace); err != nil {
+			if err := waitDirect(process, directProcessGrace); err != nil {
 				return true, err
 			}
 			return true, nil
 		case <-ticker.C:
-			for _, writer := range writers {
-				started := writer.started.Load()
-				if started != 0 && time.Since(time.Unix(0, started)) >= cleanupGrace {
-					return false, fmt.Errorf("output backpressure exceeded %s", cleanupGrace)
-				}
+			if err := outputBackpressure(outputIdleTimeout, writers...); err != nil {
+				return false, err
 			}
 			active, err := activeCount(job)
 			if err != nil {
@@ -425,13 +492,56 @@ func monitorJob(job, process windows.Handle, cancel <-chan error, writers ...*tr
 	}
 }
 
-func waitReaders(done <-chan drainResult, grace time.Duration) (bool, bool, error) {
-	timer := time.NewTimer(grace)
+// The same write-age threshold applies before and after Job completion.
+func outputBackpressure(grace time.Duration, writers ...*trackedWriter) error {
+	for _, writer := range writers {
+		started := writer.started.Load()
+		if started != 0 && time.Since(time.Unix(0, started)) >= grace {
+			return fmt.Errorf("output backpressure exceeded %s", grace)
+		}
+	}
+	return nil
+}
+
+// Idle is measured independently per unfinished stream, starting no earlier
+// than drain entry. A write already blocked before entry retains its age.
+func (s *collectorState) idleAt(now, entry time.Time, idle time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	last := entry
+	if s.progress.After(last) {
+		last = s.progress
+	}
+	return now.Sub(last) >= idle
+}
+
+func waitReaders(done <-chan drainResult, idle, hard time.Duration, stdout, stderr *trackedWriter) (bool, bool, error) {
+	return waitReadersControlled(done, idle, hard, stdout, stderr, nil, new(bool))
+}
+
+func waitReadersControlled(done <-chan drainResult, idle, hard time.Duration, stdout, stderr *trackedWriter, cancel <-chan error, cancelled *bool) (bool, bool, error) {
+	entry := time.Now()
+	deadline := entry.Add(hard)
+	timer := time.NewTimer(hard)
 	defer timer.Stop()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	out, errOut := false, false
 	var drainErr error
 	for !out || !errOut {
 		select {
+		case controlErr := <-cancel:
+			cancel = nil
+			if controlErr != nil {
+				drainErr = errors.Join(drainErr, controlErr)
+			} else {
+				*cancelled = true
+			}
+			shorter := time.Now().Add(cancellationDrainDeadline)
+			if shorter.Before(deadline) {
+				deadline = shorter
+				timer.Reset(time.Until(deadline))
+			}
 		case r := <-done:
 			if r.Stream == "stdout" {
 				out = true
@@ -441,17 +551,26 @@ func waitReaders(done <-chan drainResult, grace time.Duration) (bool, bool, erro
 			if r.Err != nil {
 				drainErr = errors.Join(drainErr, fmt.Errorf("%s collector: %w", r.Stream, r.Err))
 			}
+		case <-ticker.C:
+			if err := outputBackpressure(idle, stdout, stderr); err != nil {
+				return out, errOut, errors.Join(err, fmt.Errorf("output drain incomplete: %s; %s", stdout.state.diagnostic("stdout"), stderr.state.diagnostic("stderr")), drainErr)
+			}
+			if (!out && stdout.state.idleAt(time.Now(), entry, idle)) || (!errOut && stderr.state.idleAt(time.Now(), entry, idle)) {
+				return out, errOut, errors.Join(fmt.Errorf("output drain idle timeout: %s; %s", stdout.state.diagnostic("stdout"), stderr.state.diagnostic("stderr")), drainErr)
+			}
 		case <-timer.C:
-			return out, errOut, errors.Join(fmt.Errorf("output drain deadline exceeded"), drainErr)
+			return out, errOut, errors.Join(fmt.Errorf("output drain deadline exceeded: hard deadline: %s; %s", stdout.state.diagnostic("stdout"), stderr.state.diagnostic("stderr")), outputBackpressure(idle, stdout, stderr), drainErr)
 		}
 	}
 	return out, errOut, drainErr
 }
 
-func drainChildOutput(handle windows.Handle, dst io.Writer, name string, done chan<- drainResult) {
+func drainChildOutput(handle windows.Handle, dst *trackedWriter, name string, done chan<- drainResult) {
 	f := os.NewFile(uintptr(handle), "child-"+name)
-	_, copyErr := io.Copy(dst, f)
+	_, copyErr := io.Copy(dst, &trackedReader{src: f, state: dst.state})
+	dst.state.begin("close")
 	closeErr := f.Close()
+	dst.state.begin("done")
 	done <- drainResult{Stream: name, Err: errors.Join(copyErr, closeErr)}
 }
 
