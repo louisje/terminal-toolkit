@@ -4,6 +4,12 @@
 
 ## In Progress
 
+- 2026-12-28：Modern MCP MM0–MM7 設計完成，待批准實作；規格已確認 stateless，SDK 遷移與 forwarding mode 診斷契約尚待 MM0/MM3 驗證。詳見 docs/modern-mcp-design.md。
+
+- 2026-12-28：Connection-scoped forwarding mode 已完成。initialize 儲存模式，Socket Proxy 以連線控制訊息同步及重連恢復，舊版 request metadata 保留 fallback。Build、Lint（29 warnings）、完整回歸 276 項（273 通過、3 略過、0 失敗）與連線隔離／重連測試通過。跨專案 E2E 4/4 通過。未提交、推送或重啟服務。
+
+- 2026-12-28：MCP initialize 移除 Runtime 欄位及 Socket 初始化查詢；systemInfo().runtime 保留執行主機白名單與預設值。direct/socket 回歸通過。Build、Lint 通過（Lint 29 warnings），完整回歸 274 項，271 通過、3 略過、0 失敗。Linux 驗收使用隔離 fdfind 與 NODE_ENV=test。順手修正 Windows runner 兩處既有 prefer-const；Windows 實機尚未驗證。未提交、推送或重啟服務。
+
 - 2026-12-26 12:36：S1 Toolkit opt-in 包外 keyless verifier synthetic policy-binding suite exit0，既有正式 install/publish 不變；preview 與 stable 明確 profile、repo ID 1144785498、exact workflow/ref/source+signer digest/issuer、完整 subject/anchor SHA set、拒絕錯 ID/digest、duplicate/missing/malformed、fake gh rejection、archive 未解包且 npm/bun/tar sentinel 未觸發。證據 D:/msys64/tmp/toolkit-s1-keyless-attestation-python.ksXIRU/SHA256SUMS SHA f909011dfd0d254abfdd177a303b220d5c19b33f992171336d2e12712cd5e4fc，6 evidence 與 2 source hashes verified；Python 3.14.10，僅測試 PATH prefix /ucrt64/bin，原 WindowsApps alias Permission denied exit126 證據保留。fake gh 合成驗收不代表真 GitHub/Sigstore signature、可信 root 或 archive install PASS。S2：實際 attestation workflow 產生同一 stable tarball bytes、可信 bootstrap distribution、archive 內 runner/SBOM 與核准程序，待 1/1 quota 恢復+授權。Production NO-GO。
 
 - 2026-12-26 11:56：Louis 不希望另外保存／管理簽署私鑰，採 GitHub OIDC/Sigstore keyless＋GitHub 發行前人工核准作目前設計，不建立私鑰/KMS/硬體 key。獨立離線 Ed25519 release approval 列可選後續待辦、非 PASS；人工核准並不等同獨立 cryptographic root。已確認兩 repo public 及 immutable IDs，S1 fixture-only policy/subject binding、S2 keyless provenance and release environment verification 接續；API 身分／可信 public root 由 GitHub 管理，不由 artifact 自授。正式 CI/環境/發行與實機部署尚未核准或驗收，Production NO-GO。詳見 [Release signing and trust policy](docs/release-signing-trust-design.md)。

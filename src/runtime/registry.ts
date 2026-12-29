@@ -96,7 +96,7 @@ export function discoverRuntimes(env = process.env, platform = process.platform,
     info: { runtimes: runtimes.map(r => r.executable), defaultRuntime: defaultRuntime ?? null },
     launch(code: string, runtime?: string): Pick<ExecutionOptions, "command" | "args" | "input" | "shell"> {
       const selected = runtimes.find(r => r.executable === (runtime ?? defaultRuntime));
-      if (!selected) throw new Error(runtime === undefined ? "No default runtime is configured; inspect serverInfo or systemInfo" : "Runtime is not in the executable allowlist; inspect serverInfo or systemInfo");
+      if (!selected) throw new Error(runtime === undefined ? "No default runtime is configured; inspect systemInfo" : "Runtime is not in the executable allowlist; inspect systemInfo");
       switch (selected.kind) {
         case "node": return { command: selected.executable, args: ["-"], input: code };
         case "python": return { command: selected.executable, args: ["-u", "-"], input: code };
@@ -117,9 +117,4 @@ export function initializeRuntimeRegistry(owner: object, configured?: string): R
     registries.set(owner, registry);
   }
   return registry;
-}
-
-export type RuntimeInfo = RuntimeRegistry["info"];
-export function runtimeDescription(info: RuntimeInfo): string {
-  return "Runtime allowlist: " + JSON.stringify(info);
 }

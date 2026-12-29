@@ -1,12 +1,12 @@
-// ../../../../projects/terminal-toolkit/node_modules/@earendil-works/pi-codemode/dist/runtime/worker.js
+// node_modules/@earendil-works/pi-codemode/dist/runtime/worker.js
 import { parentPort, workerData } from "node:worker_threads";
 
-// ../../../../projects/terminal-toolkit/node_modules/@earendil-works/pi-codemode/dist/runtime/protocol.js
+// node_modules/@earendil-works/pi-codemode/dist/runtime/protocol.js
 function isHostToWorkerMessage(value) {
   return typeof value === "object" && value !== null && value.type === "result";
 }
 
-// ../../../../projects/terminal-toolkit/node_modules/quickjs-wasi/dist/wasi-shim.js
+// node_modules/quickjs-wasi/dist/wasi-shim.js
 function createWasiShim(memoryAccessor) {
   const ERRNO_SUCCESS = 0;
   const ERRNO_BADF = 8;
@@ -88,7 +88,7 @@ function createWasiShim(memoryAccessor) {
   };
 }
 
-// ../../../../projects/terminal-toolkit/node_modules/quickjs-wasi/dist/extensions.js
+// node_modules/quickjs-wasi/dist/extensions.js
 var decoder = new TextDecoder();
 function parseVersionString(memory, ptr) {
   const mem = new Uint8Array(memory.buffer);
@@ -344,10 +344,10 @@ async function restoreExtensions(descriptors, extensionMeta, mainExports, wasiBu
   return loaded;
 }
 
-// ../../../../projects/terminal-toolkit/node_modules/quickjs-wasi/dist/version.js
+// node_modules/quickjs-wasi/dist/version.js
 var VERSION = "3.6.2";
 
-// ../../../../projects/terminal-toolkit/node_modules/quickjs-wasi/dist/index.js
+// node_modules/quickjs-wasi/dist/index.js
 var __addDisposableResource = function(env, value, async) {
   if (value !== null && value !== void 0) {
     if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
@@ -2822,7 +2822,7 @@ var JSValueHandle = class _JSValueHandle {
   }
 };
 
-// ../../../../projects/terminal-toolkit/node_modules/@earendil-works/pi-codemode/dist/runtime/prelude-source.js
+// node_modules/@earendil-works/pi-codemode/dist/runtime/prelude-source.js
 var MAX_STORE_VALUE_CHARS = 256 * 1024;
 var MAX_STORE_TOTAL_CHARS = 1024 * 1024;
 var MAX_OUTPUT_CHARS = 16 * 1024 * 1024;
@@ -3304,7 +3304,7 @@ var PRELUDE_SOURCE = `(function (bridge, toolsJson, globalsJson, storeJson) {
 	};
 })`;
 
-// ../../../../projects/terminal-toolkit/node_modules/@earendil-works/pi-codemode/dist/runtime/vm.js
+// node_modules/@earendil-works/pi-codemode/dist/runtime/vm.js
 var DETERMINISTIC_VERSION = 1;
 function fnv1a(text) {
   let hash = 2166136261;
@@ -3525,7 +3525,7 @@ async function startVm(options) {
   return session;
 }
 
-// ../../../../projects/terminal-toolkit/node_modules/@earendil-works/pi-codemode/dist/runtime/worker.js
+// node_modules/@earendil-works/pi-codemode/dist/runtime/worker.js
 function post(message) {
   parentPort?.postMessage(message);
 }

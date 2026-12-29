@@ -1,9 +1,9 @@
 import { NdjsonReader, FrameBudget, MAX_SOCKET_RESPONSE_BYTES, MAX_SOCKET_REQUEST_BYTES, MAX_SOCKET_REQUESTS_PER_CONNECTION, MAX_SOCKET_PENDING_BYTES } from "./transport/ndjson.js";
 import { prepareSocketPath, assertSecureSocket } from "./utils/socketSecurity.js";
-import { runtimeDescription, type RuntimeInfo } from "./runtime/registry.js";
 import { installTimeoutWarning, timeoutWarningScope } from "./runtime/timeoutWarning.js";
 import * as net from "net";
 import { trySocketClaim } from "./utils/socketClaim.js";
+import { installConnectionContext } from "./connectionContext.js";
 import { createRequestContext, requestContextStorage, type RequestContext } from "./requestContext.js";
 import * as fs from "fs";
 import { TerminalManager } from "./terminal/index.js";
@@ -124,8 +124,10 @@ export async function startMcpClientMode(
     return runtimeShutdown;
   } });
 
+  let proxyMode: import("./requestContext.js").StdioForwardingMode | undefined;
   function attachSocket(next: net.Socket): void {
     socket = next;
+    if (proxyMode) void sendRequest("connectionMode", { mode: proxyMode }).catch(() => {});
     const reader = new NdjsonReader(MAX_SOCKET_RESPONSE_BYTES, new FrameBudget(MAX_SOCKET_RESPONSE_BYTES));
     next.on("data", (data: Buffer) => {
       try {
@@ -265,20 +267,12 @@ export async function startMcpClientMode(
     }
   );
 
+  installConnectionContext(server, mode => {
+    proxyMode = mode;
+    if (socket && !socket.destroyed) void sendRequest("connectionMode", { mode: mode ?? null }).catch(() => {});
+  });
   const withWarning = installTimeoutWarning(server);
   if (options.experimentInitialize) enableInitializeExperiment(server);
-  const sdk = server as unknown as { _oninitialize: (input: unknown) => Promise<Record<string, unknown>> };
-  // Query the execution host at initialization, never the proxy process PATH.
-  const originalInitialize = sdk._oninitialize.bind(server);
-  sdk._oninitialize = async request => {
-    const result = await originalInitialize(request);
-    try {
-      const info = await sendRequest("serverInfo", undefined, AbortSignal.timeout(1000)) as RuntimeInfo;
-      return { ...result, serverInfo: { ...(result.serverInfo as object), ...info, description: runtimeDescription(info) } };
-    } catch {
-      return result;
-    }
-  };
 
   if (options.experimentToolsListChanged) enableToolsListChangedExperiment(server);
   if (options.experimentMcpEvents) enableMcpEventsExperiment(server);
@@ -368,6 +362,7 @@ export async function startMcpClientMode(
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
     const context = createRequestContext(request.params._meta);
+    if (proxyMode) { delete context.stdioForwardingMode; delete context.modeSource; }
 
     return withWarning(extra.requestId, name, () => requestContextStorage.run(context, async () => {
     try {

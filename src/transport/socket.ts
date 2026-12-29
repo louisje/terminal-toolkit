@@ -3,7 +3,7 @@ import { prepareSocketPath, secureSocketListener, listenSecurely } from "../util
 import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "../tools/memoryLifecycle.js";
 import { supportsTimeoutWarning, timeoutWarningScope } from "../runtime/timeoutWarning.js";
-import { requestContextStorage, type RequestContext } from "../requestContext.js";
+import { requestContextStorage, type RequestContext, type StdioForwardingMode } from "../requestContext.js";
 import { Server as NetServer, Socket } from "net";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
@@ -206,6 +206,7 @@ export function createToolProxyServer(
       unsubscribeExit = undefined;
     };
     let clientPiExtraOperators = piExtraOperators;
+    let connectionMode: StdioForwardingMode | undefined;
 
     socket.on("data", (data: Buffer) => {
       let lines: string[];
@@ -218,6 +219,12 @@ export function createToolProxyServer(
             const request = JSON.parse(line) as SocketRequest;
             if (!request || !Number.isSafeInteger(request.id) || typeof request.method !== "string")
               throw new Error("Invalid socket request");
+            if (request.method === "connectionMode") {
+              const mode = request.params?.mode;
+              connectionMode = mode === "serialized" || mode === "multiplexed" ? mode : undefined;
+              if (!socket.destroyed) writeFrame(socket, JSON.stringify({ id: request.id, result: {} }) + "\n");
+              continue;
+            }
             if (request.method === "hello") {
               const negotiation = negotiateSocketProtocol(request.params?.protocolVersion);
               if (!socket.destroyed) writeFrame(socket, JSON.stringify({
@@ -340,7 +347,7 @@ export function createToolProxyServer(
             // In particular, cancel must work even in the same data chunk.
             void (async () => {
               try {
-                const response = await timeoutWarningScope.run(warning.signal, () => requestContextStorage.run(request.requestContext ?? {}, () => {
+                const response = await timeoutWarningScope.run(warning.signal, () => requestContextStorage.run({ ...request.requestContext, ...(connectionMode ? { stdioForwardingMode: connectionMode, modeSource: "initialize-metadata" as const } : {}) }, () => {
                   const execute = (signal: AbortSignal) => handleToolRequest(manager, request, onClientConnected, clientPiExtraOperators, (enabled) => { clientPiExtraOperators = clientPiExtraOperators || enabled; }, signal);
                   return execute(controller.signal);
                 }));
@@ -413,7 +420,7 @@ async function handleToolRequest(
   // the host process, so never expose them through a sandboxed proxy.
   if (manager.getSandboxController?.()?.isActive() &&
       !new Set(["type", "sendKey", "getContent", "getBufferInfo", "resize", "listSessions",
-        "clientConnected", "serverInfo", "sleep"]).has(method)) {
+        "clientConnected", "sleep"]).has(method)) {
     return { id, error: { message: "Tool unavailable through sandboxed socket" } };
   }
   const stats = getStats();
@@ -531,10 +538,6 @@ async function handleToolRequest(
       case "notify":
         stats.recordToolCall("notify");
         result = await handleNotify(manager, params);
-        break;
-
-      case "serverInfo":
-        result = initializeRuntimeRegistry(manager, manager.getExplicitShell?.()).info;
         break;
 
       case "systemInfo":

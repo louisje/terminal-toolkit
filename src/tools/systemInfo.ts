@@ -43,7 +43,7 @@ export function getSystemInfo(manager: TerminalManager) {
   return {
     mcp: {
       stdioForwardingMode,
-      modeSource: stdioForwardingMode === "unknown" ? "unavailable" : "request-metadata",
+      modeSource: stdioForwardingMode === "unknown" ? "unavailable" : requestContextStorage.getStore()?.modeSource ?? "request-metadata",
     },
     system: {
       platform,

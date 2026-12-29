@@ -2,6 +2,7 @@ import { initializeRuntimeRegistry } from "../runtime/registry.js";
 import { handleMemoryLifecycle } from "./memoryLifecycle.js";
 import { installTimeoutWarning } from "../runtime/timeoutWarning.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { connectionMode } from "../connectionContext.js";
 import { createRequestContext, requestContextStorage } from "../requestContext.js";
 import {
   ListToolsRequestSchema,
@@ -47,7 +48,7 @@ export function registerTools(server: Server, manager: TerminalManager, piExtraO
   // Register call tool handler
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
-    return withWarning(extra.requestId, name, () => requestContextStorage.run(createRequestContext(request.params._meta), async () => {
+    return withWarning(extra.requestId, name, () => requestContextStorage.run({ ...createRequestContext(request.params._meta), ...(connectionMode(server) ? { stdioForwardingMode: connectionMode(server), modeSource: "initialize-metadata" as const } : {}) }, async () => {
     try {
       if (codemode) {
         if (name !== "codemode") throw new Error(`Unknown tool: ${name}`);
